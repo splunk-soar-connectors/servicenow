@@ -1,7 +1,7 @@
 # ServiceNow
 
 Publisher: Splunk <br>
-Connector Version: 2.6.10 <br>
+Connector Version: 2.7.0 <br>
 Product Vendor: ServiceNow <br>
 Product Name: ServiceNow <br>
 Minimum Product Version: 7.0.0
@@ -66,25 +66,31 @@ This app integrates with ServiceNow to perform investigative and generic actions
     label i.e. label B and with the same query A, it will not update the container properties
     but will add the updated ticket as an artifact in the already created container.
 
-- **The functioning of Test Connectivity**
+- **Test Connectivity and authentication**
 
-  - Test Connectivity uses the authentication mode selected in the `oauth_grant_type`
-    configuration parameter.
+  - Set the asset URL to the ServiceNow instance origin, for example
+    `https://myservicenow.enterprise.com`. Include the port if your instance requires one.
+    Select the authentication mode in `oauth_grant_type`.
 
-  - **Case 1: basic_auth**
+  - **Basic Auth (`basic_auth`)** uses the configured Username and Password and ignores
+    saved OAuth credentials. Existing assets with only a username and password continue to
+    use Basic Auth after upgrade. If an existing Basic Auth asset also has a Client Secret
+    saved without a Client ID, explicitly select `basic_auth`.
 
-    - The app authenticates using the configured Username and Password. Saved OAuth
-      credentials are ignored.
+  - **OAuth password grant (`password`)** uses the Client ID and Client Secret. Test
+    Connectivity first tries a stored refresh token. If there is no usable refresh token,
+    the app uses the configured Username and Password to request an access token and a new
+    refresh token.
 
-  - **Case 2: password**
+  - **OAuth client credentials grant (`client_credentials`)** requests a fresh access
+    token using only the Client ID and Client Secret. Enable inbound client credentials
+    and assign an OAuth Application User on the OAuth client record in ServiceNow.
+    The app uses that user's permissions. See
+    [ServiceNow client credentials setup](https://www.servicenow.com/docs/r/platform-security/authentication/client-credentials.html).
 
-    - The app uses the configured Client ID, Client Secret, Username, and Password. An
-      existing refresh token is reused when available.
-
-  - **Case 3: client_credentials**
-
-    - The app uses the configured Client ID and Client Secret. Username and Password are not
-      required. Configure an OAuth Application User in ServiceNow for this mode.
+  - After authentication, Test Connectivity queries the Incident table with a limit of one
+    record. The authenticating user needs read access to that table and the permissions
+    required by the actions the asset will run.
 
 - In order to use the app actions, a user must have these roles itil, sn_request_write, and
   catalog. In some actions, the user can also provide the table name as input in that case the

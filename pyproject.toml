@@ -1,6 +1,6 @@
 [project]
 name = "servicenow"
-version = "2.6.10"
+version = "2.7.0"
 description = "This app integrates with ServiceNow to perform investigative and generic actions"
 license = "Copyright (c) 2016-2025 Splunk Inc."
 requires-python = ">=3.13, <3.14"
