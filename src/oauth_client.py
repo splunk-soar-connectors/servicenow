@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-import httpx
+import httpx2
 from soar_sdk.auth.client import (
     SOARAssetOAuthClient,
     OAuthClientError,
@@ -291,13 +291,13 @@ class ServiceNowOAuthClient(SOARAssetOAuthClient):
             response.raise_for_status()
             token_data = response.json()
 
-        except httpx.HTTPStatusError as e:
+        except httpx2.HTTPStatusError as e:
             error_detail = self._extract_error_detail(e.response)
             raise OAuthClientError(
                 f"Password grant token request failed: {error_detail}"
             ) from e
 
-        except httpx.RequestError as e:
+        except httpx2.RequestError as e:
             raise OAuthClientError(f"Password grant token request failed: {e}") from e
 
         token = OAuthToken.model_validate(token_data)

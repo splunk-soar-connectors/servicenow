@@ -17,7 +17,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-import httpx
+import httpx2
 import pytest
 from soar_sdk.exceptions import ActionFailure
 
@@ -41,9 +41,9 @@ class BasicAuthAsset:
 @pytest.mark.parametrize("body", ["json", "html", "empty"])
 def test_response_rejects_non_success_status(status, body):
     if body == "json":
-        response = httpx.Response(status, json={"result": {"sys_id": "unconfirmed-id"}})
+        response = httpx2.Response(status, json={"result": {"sys_id": "unconfirmed-id"}})
     else:
-        response = httpx.Response(
+        response = httpx2.Response(
             status, text="<html>Redirect</html>" if body == "html" else ""
         )
 
@@ -60,7 +60,7 @@ def test_response_rejects_non_success_status(status, body):
 @pytest.mark.parametrize("status", [200, 201, 202, 206])
 def test_response_accepts_successful_json(status):
     payload = {"result": []}
-    response = httpx.Response(status, json=payload)
+    response = httpx2.Response(status, json=payload)
 
     assert (
         ServiceNowClient(BasicAuthAsset())._process_response(
@@ -74,7 +74,7 @@ def test_response_accepts_successful_json(status):
 def test_response_accepts_empty_no_content():
     assert (
         ServiceNowClient(BasicAuthAsset())._process_response(
-            httpx.Response(204),
+            httpx2.Response(204),
             table_location_prefix="https://example.service-now.com/api/now/table",
         )
         == {}
@@ -144,9 +144,9 @@ def test_non_success_response_preserves_service_now_status_code(monkeypatch):
             return False
 
         def request(self, **_kwargs):
-            return httpx.Response(403, json={"error": {"message": "Forbidden"}})
+            return httpx2.Response(403, json={"error": {"message": "Forbidden"}})
 
-    monkeypatch.setattr(servicenow_client.httpx, "Client", MockClient)
+    monkeypatch.setattr(servicenow_client.httpx2, "Client", MockClient)
 
     with pytest.raises(ServiceNowAPIError) as exc_info:
         ServiceNowClient(BasicAuthAsset()).make_rest_call("/table/incident")
@@ -157,7 +157,7 @@ def test_non_success_response_preserves_service_now_status_code(monkeypatch):
 
 def test_empty_successful_table_response_extracts_sys_id_from_location():
     client = ServiceNowClient(BasicAuthAsset())
-    response = httpx.Response(
+    response = httpx2.Response(
         201,
         headers={
             "Location": (
@@ -178,7 +178,7 @@ def test_empty_successful_table_response_extracts_sys_id_from_location():
 
 def test_empty_successful_response_ignores_non_table_location():
     client = ServiceNowClient(BasicAuthAsset())
-    response = httpx.Response(
+    response = httpx2.Response(
         201,
         headers={"Location": "https://example.service-now.com/not-a-table/id"},
         content=b"",

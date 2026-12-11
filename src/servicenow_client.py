@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, Optional
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
-import httpx
+import httpx2
 from soar_sdk.auth import BasicAuth, OAuthBearerAuth
 from soar_sdk.auth.client import OAuthClientError
 from soar_sdk.exceptions import ActionFailure
@@ -150,8 +150,8 @@ class ServiceNowClient:
         """Fetch a fresh OAuth token while preserving refresh-token fallback."""
         self._get_oauth_client().force_new_token()
 
-    def get_auth(self) -> httpx.Auth:
-        """Return an httpx.Auth object for the configured credential type."""
+    def get_auth(self) -> httpx2.Auth:
+        """Return an httpx2.Auth object for the configured credential type."""
         client_id = self.asset.client_id
         client_secret = self.asset.client_secret
         username = self.asset.username
@@ -205,7 +205,7 @@ class ServiceNowClient:
         )
 
     def _process_empty_response(
-        self, response: httpx.Response, table_location_prefix: str
+        self, response: httpx2.Response, table_location_prefix: str
     ) -> dict:
         """Convert a successful empty table response into the legacy result shape."""
         location = response.headers.get("Location")
@@ -231,7 +231,7 @@ class ServiceNowClient:
         return {"result": {"sys_id": sys_id}}
 
     def _process_response(
-        self, response: httpx.Response, *, table_location_prefix: str
+        self, response: httpx2.Response, *, table_location_prefix: str
     ) -> dict:
         """
         Process HTTP response from ServiceNow API
@@ -290,7 +290,7 @@ class ServiceNowClient:
         error_str = str(response_json)
         return error_str[:200] + "..." if len(error_str) > 200 else error_str
 
-    def _extract_error_from_response(self, response: httpx.Response) -> str:
+    def _extract_error_from_response(self, response: httpx2.Response) -> str:
         """
         Extract user-friendly error message from non-JSON response (HTML, text, etc.)
         """
@@ -326,12 +326,12 @@ class ServiceNowClient:
             api_uri = API_URI
 
         # HTTPX's params argument replaces the URL query, so merge it explicitly.
-        url = httpx.URL(self.build_url(f"{api_uri}{endpoint}")).copy_merge_params(
+        url = httpx2.URL(self.build_url(f"{api_uri}{endpoint}")).copy_merge_params(
             params
         )
 
         try:
-            with httpx.Client(auth=self.get_auth(), timeout=self.timeout) as client:
+            with httpx2.Client(auth=self.get_auth(), timeout=self.timeout) as client:
                 response = client.request(
                     method=method.upper(),
                     url=url,
@@ -341,7 +341,7 @@ class ServiceNowClient:
             self._response_headers = dict(response.headers)
         except ActionFailure:
             raise
-        except httpx.RequestError as e:
+        except httpx2.RequestError as e:
             raise ActionFailure(f"Error connecting to server: {e}") from e
         except OAuthClientError as e:
             raise ActionFailure(f"ServiceNow authentication failed: {e}") from e
@@ -529,7 +529,7 @@ class ServiceNowClient:
         try:
             url = self.build_url(f"{API_URI}{endpoint}")
 
-            with httpx.Client(auth=self.get_auth(), timeout=self.timeout) as client:
+            with httpx2.Client(auth=self.get_auth(), timeout=self.timeout) as client:
                 response = client.post(
                     url,
                     headers={"Content-Type": content_type},
@@ -563,7 +563,7 @@ class ServiceNowClient:
             error_message = f"ServiceNow authentication failed: {e}"
             logger.error(error_message)
             return False, None, error_message
-        except httpx.RequestError as e:
+        except httpx2.RequestError as e:
             error_message = f"Error uploading attachment: {e}"
             logger.error(error_message)
             return False, None, error_message

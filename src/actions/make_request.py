@@ -16,7 +16,7 @@
 
 import json
 
-import httpx
+import httpx2
 from soar_sdk.action_results import ActionOutput, OutputField
 from soar_sdk.exceptions import ActionFailure
 from soar_sdk.logging import getLogger
@@ -64,7 +64,7 @@ class ServiceNowMakeRequestOutput(ActionOutput):
     response_body: str = OutputField(example_values=['{"key": "value"}'])
 
     @classmethod
-    def from_response(cls, response: httpx.Response) -> "ServiceNowMakeRequestOutput":
+    def from_response(cls, response: httpx2.Response) -> "ServiceNowMakeRequestOutput":
         return cls(status_code=response.status_code, response_body=response.text)
 
 
@@ -91,9 +91,9 @@ def make_request(
     except Exception as e:
         raise ActionFailure(f"Authentication configuration error: {e}") from e
 
-    # HTTP header names are case-insensitive. httpx.Headers preserves that
+    # HTTP header names are case-insensitive. httpx2.Headers preserves that
     # contract when user-supplied headers override the default.
-    merged_headers = httpx.Headers({"Content-Type": "application/json"})
+    merged_headers = httpx2.Headers({"Content-Type": "application/json"})
 
     query_params: dict | None = None
     if params.query_parameters:
@@ -132,7 +132,7 @@ def make_request(
     # build and send the request
     timeout = params.timeout if params.timeout else 30
     try:
-        with httpx.Client(timeout=timeout, verify=verify) as client:
+        with httpx2.Client(timeout=timeout, verify=verify) as client:
             response = client.request(
                 method=params.http_method,
                 url=url,
@@ -142,7 +142,7 @@ def make_request(
                 json=json_body,
                 content=raw_body,
             )
-    except httpx.RequestError as e:
+    except httpx2.RequestError as e:
         raise ActionFailure(f"Error connecting to ServiceNow: {e}") from e
     except Exception as e:
         raise ActionFailure(f"Unexpected error during request: {e}") from e

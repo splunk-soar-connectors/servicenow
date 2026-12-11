@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-import httpx
+import httpx2
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -41,7 +41,7 @@ def asset():
 
 def capture_requests(monkeypatch, responses):
     requests = []
-    client_class = httpx.Client
+    client_class = httpx2.Client
 
     def handle_request(request):
         response = responses[len(requests)]
@@ -49,9 +49,9 @@ def capture_requests(monkeypatch, responses):
         return response
 
     def make_client(**kwargs):
-        return client_class(transport=httpx.MockTransport(handle_request), **kwargs)
+        return client_class(transport=httpx2.MockTransport(handle_request), **kwargs)
 
-    monkeypatch.setattr(servicenow_client.httpx, "Client", make_client)
+    monkeypatch.setattr(servicenow_client.httpx2, "Client", make_client)
     return requests
 
 
@@ -63,7 +63,7 @@ def test_run_query_preserves_filter_and_options_on_every_page(monkeypatch, asset
     requests = capture_requests(
         monkeypatch,
         [
-            httpx.Response(
+            httpx2.Response(
                 200, json={"result": [record]}, headers={"X-Total-Count": "3"}
             )
             for record in records
@@ -101,7 +101,7 @@ def test_run_query_preserves_filter_and_options_on_every_page(monkeypatch, asset
 
 @pytest.mark.parametrize("params", [None, {}])
 def test_rest_call_preserves_url_query_without_extra_params(monkeypatch, asset, params):
-    requests = capture_requests(monkeypatch, [httpx.Response(200, json={"result": []})])
+    requests = capture_requests(monkeypatch, [httpx2.Response(200, json={"result": []})])
 
     assert ServiceNowClient(asset).make_rest_call(
         "/table/incident?sysparm_query=number%3DINC001&sysparm_fields=number",

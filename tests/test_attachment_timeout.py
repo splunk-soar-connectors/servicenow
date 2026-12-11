@@ -48,7 +48,7 @@ def test_upload_attachment_uses_default_request_timeout(monkeypatch):
     client._base_url = "https://example.com"
     client.timeout = DEFAULT_REQUEST_TIMEOUT
     monkeypatch.setattr(client, "get_auth", lambda: None)
-    monkeypatch.setattr(servicenow_client.httpx, "Client", FakeClient)
+    monkeypatch.setattr(servicenow_client.httpx2, "Client", FakeClient)
 
     success, result, error = client.upload_attachment(
         "incident", "ticket-id", "evidence.txt", b"data", "text/plain"

@@ -19,7 +19,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import parse_qs
 
-import httpx
+import httpx2
 import pytest
 from soar_sdk.auth import BasicAuth, OAuthBearerAuth
 from soar_sdk.auth.client import OAuthClientError
@@ -54,9 +54,9 @@ def test_password_modes_preserve_basic_auth_fallback(grant_type):
 
     def handler(request):
         assert request.headers["Authorization"] == "Basic dXNlcjpwYXNz"
-        return httpx.Response(200, json={"result": []})
+        return httpx2.Response(200, json={"result": []})
 
-    with httpx.Client(auth=auth, transport=httpx.MockTransport(handler)) as client:
+    with httpx2.Client(auth=auth, transport=httpx2.MockTransport(handler)) as client:
         assert client.get(f"{asset.url}/api/now/table/incident").status_code == 200
 
 
@@ -116,12 +116,12 @@ def make_http_client(requests, access_token, refresh_token=None):
         }
         if refresh_token:
             response_json["refresh_token"] = refresh_token
-        return httpx.Response(
+        return httpx2.Response(
             200,
             json=response_json,
         )
 
-    return httpx.Client(transport=httpx.MockTransport(handler))
+    return httpx2.Client(transport=httpx2.MockTransport(handler))
 
 
 def test_client_credentials_fetches_token_without_username_or_password():
