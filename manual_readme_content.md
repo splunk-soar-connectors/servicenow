@@ -14,32 +14,10 @@
   - severity: Custom severity of the ingested artifact.
 
     - **Using Custom Severities on Ingested Data**
-      - If you decide to use custom severities to apply to Containers and Artifacts ingested
-        via On Poll, then you must make sure that the automation user you use has the
-        correct permissions.
-
-      - By default, the automation user is selected to run the ServiceNow ingestion action.
-        (See **Asset Configuration** > **Asset Settings** > **Advanced** ) The automation
-        user does **NOT** have access to view or edit **System Settings** , which includes
-        the permission to view the custom severities on your instance. This will cause your
-        On Poll action to fail since your user cannot pull the custom severities on your
-        instance.
-
-      - In order to solve this problem, you must create a user of type **Automation** and
-        assign this user a Role that has permissions to view or edit **System Settings** (
-        **Administration** > **User Management** > **Users** **> + User** button on the
-        top right corner). Then, choose this user in your ServiceNow **Asset Settings**
-        under **Advanced** and you will be able to successfully apply custom severities to
-        your ingested data.
-
-        **Administration** > **User Management** > **Users** **> + User**
-        [![](img/servicenow_create_user.png)](img/servicenow_create_user.png)
-
-        **Administration** > **User Management** > **Roles & Permissions** **> + Role**
-        [![](img/servicenow_create_role.png)](img/servicenow_create_role.png)
-
-        **Asset Settings** > **Advanced**
-        [![](img/servicenow_asset_settings.png)](img/servicenow_asset_settings.png)
+      - Custom severities can be applied to Containers and Artifacts ingested via On Poll.
+        The app reads severity options from the SOAR `/rest/container_options` endpoint,
+        which only requires container view permissions available to the automation role by
+        default.
 
       - In order to use the custom severity it is necessary to create a severity over (
         **Administration** > **Event Settings** > **Severity** ). If custom severity has
@@ -78,25 +56,31 @@
     label i.e. label B and with the same query A, it will not update the container properties
     but will add the updated ticket as an artifact in the already created container.
 
-- **The functioning of Test Connectivity**
+- **Test Connectivity and authentication**
 
-  - **Case 1: If Client ID & Client Secret are provided:**
+  - Set the asset URL to the ServiceNow instance origin, for example
+    `https://myservicenow.enterprise.com`. Include the port if your instance requires one.
+    Select the authentication mode in `oauth_grant_type`.
 
-    - Step1: The system will use the OAuth grant type selected in the asset configuration.
-    - Step2(a): For the password grant, the system will use a stored refresh token when one is
-      available. Otherwise, it will use the configured Username and Password to fetch a new
-      access and refresh token.
-    - Step2(b): For the client credentials grant, the system will use the Client ID and Client
-      Secret to fetch a new access token. Username, Password, and refresh tokens are not used.
+  - **Basic Auth (`basic_auth`)** uses the configured Username and Password and ignores
+    saved OAuth credentials. Existing assets with only a username and password continue to
+    use Basic Auth after upgrade. If an existing Basic Auth asset also has a Client Secret
+    saved without a Client ID, explicitly select `basic_auth`.
 
-  - **Case 2: If Client ID & Client Secret are not provided:**
+  - **OAuth password grant (`password`)** uses the Client ID and Client Secret. Test
+    Connectivity first tries a stored refresh token. If there is no usable refresh token,
+    the app uses the configured Username and Password to request an access token and a new
+    refresh token.
 
-    - Step1: While running the test connectivity, System will check if the Username and
-      Password are provided or not.
-    - Step2: If Username & Password are provided then the system will get authenticated and
-      test connectivity will get passed.
-    - Step3: If the Username & Password are not provided then the system will return an error
-      and the action will fail.
+  - **OAuth client credentials grant (`client_credentials`)** requests a fresh access
+    token using only the Client ID and Client Secret. Enable inbound client credentials
+    and assign an OAuth Application User on the OAuth client record in ServiceNow.
+    The app uses that user's permissions. See
+    [ServiceNow client credentials setup](https://www.servicenow.com/docs/r/platform-security/authentication/client-credentials.html).
+
+  - After authentication, Test Connectivity queries the Incident table with a limit of one
+    record. The authenticating user needs read access to that table and the permissions
+    required by the actions the asset will run.
 
 - In order to use the app actions, a user must have these roles itil, sn_request_write, and
   catalog. In some actions, the user can also provide the table name as input in that case the
