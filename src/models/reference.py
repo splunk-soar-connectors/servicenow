@@ -13,6 +13,8 @@
 # limitations under the License.
 """Output models for ServiceNow reference fields."""
 
+# soar-app-linter 0.1.3 resolves its own Pydantic v1 before the app's v2.
+# pylint: disable-next=no-name-in-module
 from pydantic import model_validator
 from soar_sdk.action_results import OutputField, PermissiveActionOutput
 

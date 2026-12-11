@@ -41,7 +41,9 @@ class BasicAuthAsset:
 @pytest.mark.parametrize("body", ["json", "html", "empty"])
 def test_response_rejects_non_success_status(status, body):
     if body == "json":
-        response = httpx2.Response(status, json={"result": {"sys_id": "unconfirmed-id"}})
+        response = httpx2.Response(
+            status, json={"result": {"sys_id": "unconfirmed-id"}}
+        )
     else:
         response = httpx2.Response(
             status, text="<html>Redirect</html>" if body == "html" else ""

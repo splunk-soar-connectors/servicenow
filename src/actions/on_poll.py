@@ -257,8 +257,9 @@ def on_poll(
 
     # Determine poll type before reading scheduled checkpoint state.
     is_manual_poll = params.is_manual_poll()
+    scheduled_limits = None
     if not is_manual_poll:
-        first_run_limit, max_limit = _get_scheduled_poll_limits(asset)
+        scheduled_limits = _get_scheduled_poll_limits(asset)
         migrate_legacy_ingest_state(asset)
 
     # Get ingest state (for tracking last poll time and first run)
@@ -305,7 +306,7 @@ def on_poll(
     if custom_filter:
         query += f"^{custom_filter}"
 
-    if is_manual_poll:
+    if scheduled_limits is None:
         # Manual polling (Poll Now) - use SDK's container_count parameter
         max_tickets = params.container_count
         if max_tickets is None:
@@ -315,13 +316,12 @@ def on_poll(
         # Temporarily ignore Poll Now start_time and end_time to match legacy
         # behavior while comparing ingestion results.
 
-    elif state.get("first_run", True):
-        # First scheduled poll
-        max_tickets = first_run_limit
-        logger.info(f"First run (scheduled): fetching up to {max_tickets} tickets")
     else:
-        # Subsequent scheduled polls
-        if last_time and len(last_time.split(" ")) == 2:
+        first_run_limit, max_limit = scheduled_limits
+        if state.get("first_run", True):
+            max_tickets = first_run_limit
+            logger.info(f"First run (scheduled): fetching up to {max_tickets} tickets")
+        elif last_time and len(last_time.split(" ")) == 2:
             query_timezone = None if using_utc_checkpoint else timezone_value
             query += _format_time_query(">=", last_time, query_timezone)
             max_tickets = max_limit

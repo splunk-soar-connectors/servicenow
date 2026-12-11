@@ -101,7 +101,9 @@ def test_run_query_preserves_filter_and_options_on_every_page(monkeypatch, asset
 
 @pytest.mark.parametrize("params", [None, {}])
 def test_rest_call_preserves_url_query_without_extra_params(monkeypatch, asset, params):
-    requests = capture_requests(monkeypatch, [httpx2.Response(200, json={"result": []})])
+    requests = capture_requests(
+        monkeypatch, [httpx2.Response(200, json={"result": []})]
+    )
 
     assert ServiceNowClient(asset).make_rest_call(
         "/table/incident?sysparm_query=number%3DINC001&sysparm_fields=number",
