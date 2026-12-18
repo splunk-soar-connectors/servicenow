@@ -14,7 +14,11 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Generator
 from typing import TYPE_CHECKING
+
+import httpx2
 
 from soar_sdk.auth import OAuthGrantType
 from soar_sdk.auth.client import (
@@ -38,13 +42,40 @@ from .consts import (
 )
 
 if TYPE_CHECKING:
-    import httpx2
     from soar_sdk.asset_state import AssetState
 
 logger = getLogger()
 
 LEGACY_CLIENT_ID_STATE_KEY = "oauth_client_id"
 SDK_PASSWORD_STATE_KEY = "oauth_password"  # noqa: S105  # pragma: allowlist secret
+
+
+class ServiceNowClientCredentialsAuth(httpx2.Auth):
+    """Replace a rejected client-credentials token and retry once."""
+
+    requires_request_body = True
+    requires_response_body = True
+
+    def __init__(self, oauth_client: ServiceNowOAuthClient) -> None:
+        self._oauth_client = oauth_client
+
+    def auth_flow(
+        self, request: httpx2.Request
+    ) -> Generator[httpx2.Request, httpx2.Response, None]:
+        token = self._oauth_client.get_valid_token()
+        request.headers["Authorization"] = f"Bearer {token.access_token}"
+        response = yield request
+        if response.status_code != 401:
+            return
+
+        try:
+            error = response.json()
+        except json.JSONDecodeError:
+            return
+        if isinstance(error, dict) and error.get("error") == "invalid_token":
+            token = self._oauth_client.force_new_token()
+            request.headers["Authorization"] = f"Bearer {token.access_token}"
+            yield request
 
 
 class ServiceNowOAuthClient(SOARAssetOAuthClient):

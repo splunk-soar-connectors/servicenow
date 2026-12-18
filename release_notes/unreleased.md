@@ -12,3 +12,4 @@
 * Added options to extract IP addresses, hashes, and URLs during On Poll.
 * Updated scheduled polling to use UTC checkpoints while retaining the configured timezone only for legacy checkpoint migration and compatibility state.
 * Updated severity lookup to use the SOAR `/rest/container_options` endpoint, which only requires container view permissions available to the automation role by default.
+* Client-credentials authentication now acquires a fresh token and retries once when ServiceNow rejects the access token as invalid.
