@@ -39,7 +39,7 @@ from src.oauth_client import (
     ServiceNowOAuthClient,
     encryption_helper,
 )
-from src.servicenow_client import ServiceNowClient
+from src.servicenow_client import ServiceNowAPIError, ServiceNowClient
 
 
 @pytest.mark.parametrize("grant_type", [None, PASSWORD_GRANT_TYPE])
@@ -158,6 +158,96 @@ def test_client_credentials_fetches_token_without_username_or_password():
         }
     ]
     assert auth_state.state[OAUTH_GRANT_TYPE_STATE_KEY] == CLIENT_CREDENTIALS_GRANT_TYPE
+
+
+@pytest.mark.parametrize(
+    ("upload", "first_status", "first_error", "retry_status"),
+    [
+        (False, 401, {"error": "invalid_token"}, 200),
+        (True, 401, {"error": "invalid_token"}, 201),
+        (False, 401, {"error": "invalid_token"}, 401),
+        (False, 401, {"error": "unauthorized"}, None),
+        (False, 401, ["invalid_token"], None),
+        (False, 403, {"error": "invalid_token"}, None),
+    ],
+)
+def test_client_credentials_invalid_token_retry(
+    monkeypatch, upload, first_status, first_error, retry_status
+):
+    config = make_config(OAuthGrantType.CLIENT_CREDENTIALS)
+    auth_state = FakeAuthState()
+    asset = SimpleNamespace(
+        url="https://example.service-now.com",
+        username=None,
+        password=None,
+        client_id=config.client_id,
+        client_secret=config.client_secret,
+        oauth_grant_type=CLIENT_CREDENTIALS_GRANT_TYPE,
+    )
+    token_requests = []
+    api_requests = []
+    tokens = iter(("first-access", "fresh-access"))
+
+    def respond(request):
+        if request.url.path == "/oauth_token.do":
+            token_requests.append(parse_qs(request.content.decode()))
+            return httpx2.Response(
+                200, json={"access_token": next(tokens), "expires_in": 3600}
+            )
+
+        api_requests.append(
+            (
+                request.headers["Authorization"],
+                request.method,
+                request.url,
+                request.headers["Content-Type"],
+                request.content,
+            )
+        )
+        if len(api_requests) == 1:
+            return httpx2.Response(first_status, json=first_error)
+        if retry_status == 401:
+            return httpx2.Response(401, json={"error": "invalid_token"})
+        return httpx2.Response(retry_status, json={"result": {"sys_id": "test-id"}})
+
+    transport = httpx2.MockTransport(respond)
+    http_client = httpx2.Client
+    client = ServiceNowClient(asset)
+    with http_client(transport=transport) as token_client:
+        client._oauth_client = ServiceNowOAuthClient(
+            config, auth_state, http_client=token_client
+        )
+        monkeypatch.setattr(
+            "src.servicenow_client.httpx2.Client",
+            lambda **kwargs: http_client(transport=transport, **kwargs),
+        )
+        if upload:
+            success, result, error = client.upload_attachment(
+                "incident", "test-id", "notes.txt", b"test attachment", "text/plain"
+            )
+            assert (success, result, error) == (True, {"sys_id": "test-id"}, None)
+            assert api_requests[0][3:] == ("text/plain", b"test attachment")
+        elif retry_status == 200:
+            assert client.make_rest_call(
+                "/table/incident", params={"sysparm_limit": 1}
+            ) == {"result": {"sys_id": "test-id"}}
+        else:
+            with pytest.raises(ServiceNowAPIError) as exc:
+                client.make_rest_call("/table/incident")
+            assert exc.value.status_code == first_status
+
+    assert [form["grant_type"] for form in token_requests] == [
+        [CLIENT_CREDENTIALS_GRANT_TYPE]
+    ] * len(token_requests)
+    assert all("refresh_token" not in form for form in token_requests)
+    assert api_requests[0][0] == "Bearer first-access"
+    if retry_status is None:
+        assert len(token_requests) == len(api_requests) == 1
+    else:
+        assert len(token_requests) == len(api_requests) == 2
+        assert api_requests[1][0] == "Bearer fresh-access"
+        assert api_requests[1][1:] == api_requests[0][1:]
+        assert auth_state.state["oauth"]["token"]["access_token"] == "fresh-access"
 
 
 def test_client_credentials_does_not_use_refresh_token_flow():

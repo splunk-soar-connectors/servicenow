@@ -39,6 +39,7 @@ from .consts import (
     TicketNotFoundException,
 )
 from .oauth_client import (
+    ServiceNowClientCredentialsAuth,
     ServiceNowOAuthClient,
     create_servicenow_oauth_client,
 )
@@ -179,7 +180,7 @@ class ServiceNowClient:
                     "client_secret."
                 )
             logger.info("Using OAuth authentication")
-            return OAuthBearerAuth(self._get_oauth_client(), auto_refresh=True)
+            return ServiceNowClientCredentialsAuth(self._get_oauth_client())
 
         if client_id or client_secret:
             if not client_id:
