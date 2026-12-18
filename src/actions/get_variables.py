@@ -20,13 +20,11 @@ from soar_sdk.abstract import SOARClient
 from soar_sdk.params import Param, Params
 from soar_sdk.action_results import (
     ActionOutput,
-    ActionResult,
     OutputField,
     PermissiveActionOutput,
 )
 from soar_sdk.exceptions import ActionFailure
 from soar_sdk.logging import getLogger
-from soar_sdk.views.template_renderer import get_template_renderer, get_templates_dir
 
 from ..asset import Asset
 from ..consts import TABLE_ENDPOINT, TICKET_ENDPOINT
@@ -69,23 +67,17 @@ class GetVariablesSummary(ActionOutput):
 
 
 def get_variables_view(
-    _action: str,
-    all_app_runs: list[tuple[dict, list[ActionResult]]],
-    context: dict,
-) -> str:
+    outputs: list[GetVariablesOutput],
+    *,
+    params: list[GetVariablesParams],
+) -> dict:
     """Render each result with the request item ID from its action parameters."""
-    # The SDK's typed view decorator only passes output data to the view.
-    results = [
-        {"param": result.get_param() or {}, "data": result.get_data()}
-        for _, action_results in all_app_runs
-        for result in action_results
-    ]
-    renderer = get_template_renderer(templates_dir=get_templates_dir(globals()))
-    html = renderer.render_template(
-        "servicenow_get_variables.html", {**context, "results": results}
-    )
-    context["prerender"] = True
-    return html
+    return {
+        "results": [
+            {"param": param.model_dump(), "data": [output.model_dump()]}
+            for output, param in zip(outputs, params, strict=True)
+        ]
+    }
 
 
 def get_variables(

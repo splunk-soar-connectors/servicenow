@@ -13,7 +13,6 @@
 # limitations under the License.
 
 import importlib
-import inspect
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -23,6 +22,32 @@ from soar_sdk.action_results import ActionResult
 from soar_sdk.exceptions import ActionFailure
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from src.app import app
+
+
+def render_registered_view(action_results):
+    context = {
+        "QS": {},
+        "container": 1,
+        "app": 1,
+        "no_connection": False,
+        "google_maps_key": False,
+        "this_widget_uuid": "variables-test",
+    }
+    runs = [
+        ({"total_objects": 1, "total_objects_successful": 1}, [result])
+        for result in action_results
+    ]
+    html = app.get_actions()["get_variables"].meta.view_handler(
+        "get_variables", runs, context
+    )
+    assert context["prerender"] is True
+    assert 'class="servicenow"' in html
+    if any(result.get_data() for result in action_results):
+        assert "Variable Question" in html
+        assert "Variable Value" in html
+    return html
 
 
 @pytest.mark.parametrize(
@@ -69,17 +94,42 @@ def test_get_variables_preserves_question_keys(monkeypatch, question_names):
         status=True, message="", param={"sys_id": "request-item"}
     )
     action_result.add_data(result.model_dump())
-    context = {"this_widget_uuid": "variables-test"}
-
-    html = inspect.unwrap(module.get_variables_view)(
-        "get variables", [({}, [action_result])], context
-    )
-
-    assert context["prerender"] is True
+    html = render_registered_view([action_result])
     assert "<td>request-item</td>" in html
     for question in question_names:
         assert f"<td>{question}</td>" in html
         assert f"<td>answer-{question}</td>" in html
+
+
+def test_registered_get_variables_view_keeps_results_and_parameters_aligned():
+    first = ActionResult(status=True, message="", param={"sys_id": "item-first"})
+    first.add_data({"Question A": "Answer A"})
+    first.add_data({"Question B": "Answer B"})
+    second = ActionResult(status=True, message="", param={"sys_id": "item-second"})
+    second.add_data({"Question C": "Answer C"})
+
+    html = render_registered_view([first, second])
+
+    assert html.count("<td>item-first</td>") == 2
+    assert html.count("<td>item-second</td>") == 1
+    for question, answer in [
+        ("Question A", "Answer A"),
+        ("Question B", "Answer B"),
+        ("Question C", "Answer C"),
+    ]:
+        assert f"<td>{question}</td>" in html
+        assert f"<td>{answer}</td>" in html
+    assert (
+        html.index("item-first") < html.index("Question A") < html.index("Question B")
+    )
+    assert (
+        html.index("Question B") < html.index("item-second") < html.index("Question C")
+    )
+
+
+def test_registered_get_variables_view_renders_without_events():
+    html = render_registered_view([])
+    assert "<td>" not in html
 
 
 def test_get_variables_rejects_encoded_query_operators(monkeypatch):

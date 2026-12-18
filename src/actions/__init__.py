@@ -99,6 +99,7 @@ def register_actions(app: App) -> App:
         verbose="The System ID for this action can be obtained by the below steps. Navigate to ServiceNow platform and enter sc_item_option_mtom.LIST in the search panel in the left navigation pane. This opens the list of variables in a new tab. Click on the Parent Item and it will open the Requested Item page. Click on the Options menu available in the top-left corner of the page and select the 'Copy sys_id' option to copy the required System ID.",
         summary_type=get_variables.GetVariablesSummary,
         view_handler=get_variables.get_variables_view,
+        view_template="servicenow_get_variables.html",
     )
     app.register_action(
         action=list_categories.list_categories,
