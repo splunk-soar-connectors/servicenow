@@ -22,6 +22,9 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
+from src.app import app
+
+
 @pytest.mark.parametrize(
     "filters",
     [
@@ -44,7 +47,7 @@ def test_empty_services_returns_controlled_failure(monkeypatch, filters):
     monkeypatch.setattr(module, "ServiceNowClient", FakeClient)
     params = module.ListServicesParams(**filters)
     soar = SimpleNamespace(set_summary=lambda summary: None)
-    result = module.list_services.__wrapped__(params, soar, object())
+    result = module.list_services(params, soar, object())
 
     assert result.get_status() is False
     assert result.get_param() == params.model_dump(mode="json")
@@ -56,5 +59,5 @@ def test_empty_services_returns_controlled_failure(monkeypatch, filters):
 
     adapted_results = []
     manager = SimpleNamespace(add_result=adapted_results.append)
-    assert module.app._adapt_action_result(result, manager, params) is False
+    assert app._adapt_action_result(result, manager, params) is False
     assert adapted_results == [result]

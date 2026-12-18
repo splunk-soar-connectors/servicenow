@@ -23,7 +23,7 @@ from soar_sdk.action_results import OutputField, PermissiveActionOutput
 from soar_sdk.logging import getLogger
 from soar_sdk.exceptions import ActionFailure
 
-from ..app import app, Asset
+from ..asset import Asset
 from ..consts import (
     CATALOG_ITEMS_ENDPOINT,
     CATALOG_ORDER_NOW_ENDPOINT,
@@ -137,13 +137,6 @@ class RequestCatalogItemOutput(PermissiveActionOutput):
     sys_domain: UrlReferenceOutput | None = None
 
 
-@app.action(
-    description="Requests a catalog item",
-    action_type="generic",
-    read_only=False,
-    verbose="Order an item from the ServiceNow Service Catalog. Each catalog item has a set of variables which can be passed in as a JSON-formatted dictionary. Use the <b>get variables</b> action to get the list of variables that can be set for a given item. Use the <b>describe catalog item</b> action to get the list of mandatory variables.",
-    render_as="table",
-)
 def request_catalog_item(
     params: RequestCatalogItemParams, soar: SOARClient, asset: Asset
 ) -> RequestCatalogItemOutput:

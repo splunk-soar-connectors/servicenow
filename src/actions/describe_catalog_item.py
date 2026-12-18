@@ -20,7 +20,7 @@ from soar_sdk.action_results import OutputField, PermissiveActionOutput
 from soar_sdk.logging import getLogger
 from soar_sdk.exceptions import ActionFailure
 
-from ..app import app, Asset
+from ..asset import Asset
 from ..consts import CATALOG_ITEMS_ENDPOINT, SC_API_URI
 from ..helpers import validate_path_segment
 from ..servicenow_client import ServiceNowClient
@@ -169,18 +169,11 @@ class DescribeCatalogItemOutput(PermissiveActionOutput):
     visible_standalone: bool | None = None
 
 
-@app.view_handler(template="servicenow_describe_catalog_item.html")
 def describe_catalog_item_view(outputs: list[DescribeCatalogItemOutput]) -> dict:
     """Transform describe catalog item action results for HTML rendering."""
     return {"results": [{"data": [output.model_dump() for output in outputs]}]}
 
 
-@app.action(
-    description="Fetches the details of a catalog item",
-    action_type="investigate",
-    read_only=True,
-    view_handler=describe_catalog_item_view,
-)
 def describe_catalog_item(
     params: DescribeCatalogItemParams, soar: SOARClient, asset: Asset
 ) -> DescribeCatalogItemOutput:

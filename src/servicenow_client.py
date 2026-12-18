@@ -41,12 +41,11 @@ from .consts import (
 from .oauth_client import (
     ServiceNowOAuthClient,
     create_servicenow_oauth_client,
-    migrate_legacy_oauth_state,
 )
 from .helpers import validate_path_segment
 
 if TYPE_CHECKING:
-    from .app import Asset
+    from .asset import Asset
 
 logger = getLogger()
 
@@ -132,7 +131,13 @@ class ServiceNowClient:
             oauth_grant_type = getattr(
                 self.asset, "oauth_grant_type", PASSWORD_GRANT_TYPE
             )
-            migrate_legacy_oauth_state(self.asset, oauth_grant_type)
+            if oauth_grant_type in (None, PASSWORD_GRANT_TYPE) and (
+                urlparse(self._base_url).scheme != "https" or not self.verify_ssl
+            ):
+                raise ActionFailure(
+                    "ServiceNow password grant requires an HTTPS URL with "
+                    "certificate verification enabled."
+                )
             self._oauth_client = create_servicenow_oauth_client(
                 base_url=self._base_url,
                 client_id=self.asset.client_id,

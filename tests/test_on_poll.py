@@ -79,7 +79,7 @@ def test_on_poll_missing_manual_container_count_raises_action_failure():
     )
 
     with pytest.raises(ActionFailure, match="container_count is required for Poll Now"):
-        list(module.on_poll.__wrapped__(params, SimpleNamespace(), asset))
+        list(module.on_poll(params, SimpleNamespace(), asset))
 
 
 def test_format_time_query_uses_timestamp_directly_without_timezone():
@@ -134,7 +134,7 @@ def test_manual_poll_ignores_sdk_epoch_timestamps(monkeypatch):
         max_container=10,
     )
 
-    list(module.on_poll.__wrapped__(params, SimpleNamespace(), asset))
+    list(module.on_poll(params, SimpleNamespace(), asset))
 
     assert captured["sysparm_query"] == "ORDERBYsys_updated_on"
 
@@ -167,7 +167,7 @@ def test_scheduled_poll_prefers_utc_checkpoint_over_legacy_timezone(monkeypatch)
         max_container=10,
     )
 
-    list(module.on_poll.__wrapped__(params, SimpleNamespace(), asset))
+    list(module.on_poll(params, SimpleNamespace(), asset))
 
     assert captured["sysparm_query"] == (
         "ORDERBYsys_updated_on^sys_updated_on>=2025-09-03 09:00:00"
@@ -202,7 +202,7 @@ def test_recent_utc_checkpoint_is_not_clamped_in_western_asset_timezone(monkeypa
     asset = _scheduled_asset(state)
     asset.timezone = "America/Los_Angeles"
 
-    list(module.on_poll.__wrapped__(ScheduledPollParams(), SimpleNamespace(), asset))
+    list(module.on_poll(ScheduledPollParams(), SimpleNamespace(), asset))
 
     expected_checkpoint = checkpoint.strftime(module.SERVICENOW_DATETIME_FORMAT)
     assert captured["sysparm_query"] == (
@@ -228,7 +228,7 @@ def test_legacy_checkpoint_still_uses_configured_timezone(monkeypatch):
     asset = _scheduled_asset(state)
     asset.timezone = "America/Los_Angeles"
 
-    list(module.on_poll.__wrapped__(ScheduledPollParams(), SimpleNamespace(), asset))
+    list(module.on_poll(ScheduledPollParams(), SimpleNamespace(), asset))
 
     assert captured["sysparm_query"] == (
         "ORDERBYsys_updated_on"
@@ -255,7 +255,7 @@ def test_empty_first_scheduled_poll_does_not_create_checkpoint(monkeypatch):
     state = {"first_run": True, "last_time": ""}
     asset = _scheduled_asset(state)
 
-    list(module.on_poll.__wrapped__(ScheduledPollParams(), SimpleNamespace(), asset))
+    list(module.on_poll(ScheduledPollParams(), SimpleNamespace(), asset))
 
     assert state["first_run"] is False
     assert state["last_time"] == ""
@@ -282,7 +282,7 @@ def test_empty_scheduled_poll_preserves_existing_utc_checkpoint(monkeypatch):
     original_state = state.copy()
 
     list(
-        module.on_poll.__wrapped__(
+        module.on_poll(
             ScheduledPollParams(), SimpleNamespace(), _scheduled_asset(state)
         )
     )
@@ -311,7 +311,7 @@ def test_failed_scheduled_poll_does_not_advance_utc_checkpoint(monkeypatch):
 
     with pytest.raises(ActionFailure, match="Failed to fetch issues from ServiceNow"):
         list(
-            module.on_poll.__wrapped__(
+            module.on_poll(
                 ScheduledPollParams(), SimpleNamespace(), _scheduled_asset(state)
             )
         )
@@ -354,7 +354,7 @@ def test_scheduled_poll_writes_utc_checkpoint(monkeypatch):
         severity=None,
     )
 
-    list(module.on_poll.__wrapped__(ScheduledPollParams(), SimpleNamespace(), asset))
+    list(module.on_poll(ScheduledPollParams(), SimpleNamespace(), asset))
 
     assert state["last_time_epoch_ms"] == 1756890000000
 
@@ -403,9 +403,7 @@ def test_scheduled_poll_missing_sys_id_does_not_advance_checkpoint(monkeypatch):
     with pytest.raises(
         ActionFailure, match="record without sys_id; checkpoint was not advanced"
     ):
-        list(
-            module.on_poll.__wrapped__(ScheduledPollParams(), SimpleNamespace(), asset)
-        )
+        list(module.on_poll(ScheduledPollParams(), SimpleNamespace(), asset))
 
     assert "last_sys_id" not in state
     assert state["last_time_epoch_ms"] == 1756886400000
@@ -441,7 +439,7 @@ def test_scheduled_poll_persists_state_across_normal_multiple_runs(monkeypatch):
     asset = _scheduled_asset(state, max_container=10)
     params = ScheduledPollParams()
 
-    first_run = list(module.on_poll.__wrapped__(params, SimpleNamespace(), asset))
+    first_run = list(module.on_poll(params, SimpleNamespace(), asset))
     assert _emitted_source_ids(first_run) == [
         "id-1",
         "id-1",
@@ -453,7 +451,7 @@ def test_scheduled_poll_persists_state_across_normal_multiple_runs(monkeypatch):
     assert state["first_run"] is False
     assert state["last_time_epoch_ms"] == 1756890120000
 
-    second_run = list(module.on_poll.__wrapped__(params, SimpleNamespace(), asset))
+    second_run = list(module.on_poll(params, SimpleNamespace(), asset))
     assert _emitted_source_ids(second_run) == ["id-4", "id-4", "id-5", "id-5"]
     assert state["last_time_epoch_ms"] == 1756890240000
     assert captured_queries[0] == "ORDERBYsys_updated_on"
@@ -486,7 +484,7 @@ def test_scheduled_poll_processes_multiple_ids_at_one_timestamp(monkeypatch):
         "last_time": "2025-09-03 08:59:59",
     }
     emitted = list(
-        module.on_poll.__wrapped__(
+        module.on_poll(
             ScheduledPollParams(), SimpleNamespace(), _scheduled_asset(state)
         )
     )
@@ -537,11 +535,11 @@ def test_scheduled_poll_processes_same_timestamp_ids_across_multiple_polls(
     asset = _scheduled_asset(state, max_container=2)
     params = ScheduledPollParams()
 
-    first_run = list(module.on_poll.__wrapped__(params, SimpleNamespace(), asset))
+    first_run = list(module.on_poll(params, SimpleNamespace(), asset))
     assert _emitted_source_ids(first_run) == ["id-b", "id-b", "id-c", "id-c"]
     assert state["last_time_epoch_ms"] == 1756890000000
 
-    second_run = list(module.on_poll.__wrapped__(params, SimpleNamespace(), asset))
+    second_run = list(module.on_poll(params, SimpleNamespace(), asset))
     assert _emitted_source_ids(second_run) == ["id-d", "id-d", "id-e", "id-e"]
     assert state["last_time_epoch_ms"] == 1756890000000
     assert "sys_updated_on>=2025-09-03 08:59:59" in captured_queries[0]

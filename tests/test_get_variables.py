@@ -13,11 +13,13 @@
 # limitations under the License.
 
 import importlib
+import inspect
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from soar_sdk.action_results import ActionResult
 from soar_sdk.exceptions import ActionFailure
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -57,15 +59,27 @@ def test_get_variables_preserves_question_keys(monkeypatch, question_names):
         set_message=lambda message: captured.update(message=message),
     )
     monkeypatch.setattr(module, "ServiceNowClient", FakeClient)
-    result = module.get_variables.__wrapped__(
+    result = module.get_variables(
         module.GetVariablesParams(sys_id="request-item"), soar, object()
     )
 
     assert result.model_dump() == {name: f"answer-{name}" for name in question_names}
     assert captured["summary"].num_variables == len(question_names)
-    assert module.get_variables_view.__wrapped__([result])["results"][0]["data"] == [
-        result.model_dump()
-    ]
+    action_result = ActionResult(
+        status=True, message="", param={"sys_id": "request-item"}
+    )
+    action_result.add_data(result.model_dump())
+    context = {"this_widget_uuid": "variables-test"}
+
+    html = inspect.unwrap(module.get_variables_view)(
+        "get variables", [({}, [action_result])], context
+    )
+
+    assert context["prerender"] is True
+    assert "<td>request-item</td>" in html
+    for question in question_names:
+        assert f"<td>{question}</td>" in html
+        assert f"<td>answer-{question}</td>" in html
 
 
 def test_get_variables_rejects_encoded_query_operators(monkeypatch):
@@ -79,4 +93,4 @@ def test_get_variables_rejects_encoded_query_operators(monkeypatch):
     params = module.GetVariablesParams(sys_id="item-id^ORrequest_item=other")
 
     with pytest.raises(ActionFailure, match="sys_id"):
-        module.get_variables.__wrapped__(params, object(), object())
+        module.get_variables(params, object(), object())

@@ -20,7 +20,7 @@ from soar_sdk.action_results import OutputField, PermissiveActionOutput
 from soar_sdk.exceptions import ActionFailure
 from soar_sdk.logging import getLogger
 
-from ..app import app, Asset
+from ..asset import Asset
 from ..consts import TICKET_ENDPOINT
 from ..helpers import validate_path_segment
 from ..servicenow_client import ServiceNowClient
@@ -231,13 +231,6 @@ class AddWorkNoteOutput(PermissiveActionOutput):
     work_start: str | None = None
 
 
-@app.action(
-    description="Add a work note to a record",
-    action_type="generic",
-    read_only=False,
-    render_as="table",
-    verbose="Users can provide a valid ticket number in the 'id' parameter or check the 'is_sys_id' parameter and provide a valid <b>SYS ID</b> in the 'id' parameter. Users can get the <b>SYS ID</b> value for any ticket from the results of the <b>List Tickets</b> action run. For 'work_note' parameter, users can provide new line(\\n), single quote(\\'), double quote(\\\\\") and backspace(\\b) as escape sequences.",
-)
 def add_work_note(
     params: AddWorkNoteParams, soar: SOARClient, asset: Asset
 ) -> AddWorkNoteOutput:

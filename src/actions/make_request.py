@@ -17,105 +17,80 @@
 import json
 
 import httpx2
-from soar_sdk.action_results import ActionOutput, OutputField
+from soar_sdk.action_results import MakeRequestOutput
 from soar_sdk.exceptions import ActionFailure
 from soar_sdk.logging import getLogger
-from soar_sdk.params import MakeRequestParams, Param
+from soar_sdk.params import MakeRequestParams
 
-from ..app import Asset, app
+from ..asset import Asset
 from ..servicenow_client import ServiceNowClient
 
 logger = getLogger()
 
 
-class ServiceNowMakeRequestParams(MakeRequestParams):
-    """Custom MakeRequestParams with ServiceNow-specific endpoint description."""
-
-    http_method: str = Param(
-        description="The HTTP method to use for the request.",
-        required=False,
-        default="GET",
-        value_list=["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"],
-    )
-    endpoint: str = Param(
-        description=(
-            "ServiceNow API endpoint path appended to the base URL. "
-            "Do not include the base URL itself. "
-            "Examples: '/api/now/table/incident'"
-        ),
-    )
-    verify_ssl: bool = Param(
-        description="Whether to verify the SSL certificate.",
-        required=False,
-        default=True,
-    )
-    body: str | None = Param(
-        description=(
-            "The request body to send. When Content-Type contains 'json', this must "
-            "be a JSON object. For other content types, the body is sent as raw text."
-        ),
-    )
-
-
-class ServiceNowMakeRequestOutput(ActionOutput):
-    """Make request output with raw response metadata."""
-
-    status_code: int = OutputField(example_values=[200, 404, 500])
-    response_body: str = OutputField(example_values=['{"key": "value"}'])
-
-    @classmethod
-    def from_response(cls, response: httpx2.Response) -> "ServiceNowMakeRequestOutput":
-        return cls(status_code=response.status_code, response_body=response.text)
-
-
-@app.make_request()
-def make_request(
-    params: ServiceNowMakeRequestParams, asset: Asset
-) -> ServiceNowMakeRequestOutput:
+def make_request(params: MakeRequestParams, asset: Asset) -> MakeRequestOutput:
     """
     Execute an arbitrary HTTP request against the ServiceNow instance.
     """
-    logger.info(f"make_request: {params.http_method} {params.endpoint}")
+    logger.info("Starting Make Request")
 
     # resolve authentication
     verify = params.verify_ssl if params.verify_ssl is not None else True
     client = ServiceNowClient(asset, verify_ssl=verify)
 
     # build the full URL
-    url = client.build_url(params.endpoint)
+    try:
+        url: str | httpx2.URL = client.build_url(params.endpoint)
+    except ValueError:
+        raise ActionFailure("Invalid endpoint URL") from None
 
     try:
         auth = client.get_auth()
     except ActionFailure:
         raise
     except Exception as e:
-        raise ActionFailure(f"Authentication configuration error: {e}") from e
+        raise ActionFailure(
+            f"Authentication configuration error ({type(e).__name__})"
+        ) from None
 
     # HTTP header names are case-insensitive. httpx2.Headers preserves that
     # contract when user-supplied headers override the default.
     merged_headers = httpx2.Headers({"Content-Type": "application/json"})
 
-    query_params: dict | None = None
     if params.query_parameters:
         try:
             parsed_query_params = json.loads(params.query_parameters)
-            if not isinstance(parsed_query_params, dict):
-                raise ActionFailure("query_parameters JSON must be an object")
-            query_params = parsed_query_params
         except (json.JSONDecodeError, TypeError):
             # Treat as raw query string.
             query_string = params.query_parameters.removeprefix("?")
             separator = "&" if "?" in url else "?"
             url += f"{separator}{query_string}"
+        else:
+            if not isinstance(parsed_query_params, dict):
+                raise ActionFailure("query_parameters JSON must be an object")
+            if parsed_query_params:
+                try:
+                    url = httpx2.URL(url).copy_merge_params(parsed_query_params)
+                except (httpx2.InvalidURL, ValueError):
+                    raise ActionFailure(
+                        "Invalid endpoint URL or query parameters"
+                    ) from None
 
     if params.headers:
         try:
             parsed_headers = json.loads(params.headers)
-        except (json.JSONDecodeError, TypeError) as e:
-            raise ActionFailure(f"Invalid JSON headers: {params.headers}") from e
+        except json.JSONDecodeError as error:
+            raise ActionFailure(
+                f"Invalid JSON headers at line {error.lineno}, column {error.colno}"
+            ) from None
         if not isinstance(parsed_headers, dict):
             raise ActionFailure("Invalid JSON headers: expected a JSON object")
-        merged_headers.update(parsed_headers)
+        try:
+            merged_headers.update(parsed_headers)
+        except (TypeError, ValueError):
+            raise ActionFailure(
+                "HTTP header names and values must be valid strings"
+            ) from None
 
     json_body: dict | None = None
     raw_body: str | None = None
@@ -124,8 +99,10 @@ def make_request(
         if "json" in content_type:
             try:
                 json_body = json.loads(params.body)
-            except (json.JSONDecodeError, TypeError) as e:
-                raise ActionFailure(f"Invalid JSON body: {params.body}") from e
+            except json.JSONDecodeError as error:
+                raise ActionFailure(
+                    f"Invalid JSON body at line {error.lineno}, column {error.colno}"
+                ) from None
         else:
             raw_body = params.body
 
@@ -138,17 +115,20 @@ def make_request(
                 url=url,
                 auth=auth,
                 headers=merged_headers,
-                params=query_params,
                 json=json_body,
                 content=raw_body,
             )
     except httpx2.RequestError as e:
-        raise ActionFailure(f"Error connecting to ServiceNow: {e}") from e
+        raise ActionFailure(
+            f"Error connecting to ServiceNow ({type(e).__name__})"
+        ) from None
     except Exception as e:
-        raise ActionFailure(f"Unexpected error during request: {e}") from e
+        raise ActionFailure(
+            f"Unexpected error during request ({type(e).__name__})"
+        ) from None
 
-    logger.info(
-        f"make_request completed: HTTP {response.status_code} for {params.http_method} {params.endpoint}"
+    logger.info("Make Request completed with HTTP %s", response.status_code)
+
+    return MakeRequestOutput(
+        status_code=response.status_code, response_body=response.text
     )
-
-    return ServiceNowMakeRequestOutput.from_response(response)

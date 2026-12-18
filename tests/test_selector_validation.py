@@ -82,7 +82,7 @@ def test_query_users_forwards_legacy_selector_values(
         set_summary=lambda summary: None, set_message=lambda message: None
     )
 
-    assert module.query_users.__wrapped__(params, soar, SimpleNamespace()) == []
+    assert module.query_users(params, soar, SimpleNamespace()) == []
     assert captured["payload"]["sysparm_query"] == expected_query
 
 
@@ -103,4 +103,4 @@ def test_list_services_rejects_encoded_query_operators(monkeypatch, field):
     params = module.ListServicesParams(**values)
 
     with pytest.raises(ActionFailure, match=field):
-        module.list_services.__wrapped__(params, SimpleNamespace(), SimpleNamespace())
+        module.list_services(params, SimpleNamespace(), SimpleNamespace())

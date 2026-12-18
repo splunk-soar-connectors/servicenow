@@ -64,7 +64,7 @@ def test_update_ticket_attachment_failure_preserves_partial_result(monkeypatch):
         is_sys_id=True,
     )
 
-    result = module.update_ticket.__wrapped__(params, FakeSoar(), SimpleNamespace())
+    result = module.update_ticket(params, FakeSoar(), SimpleNamespace())
 
     assert result.get_status() is False
     assert result.get_param() == params.model_dump(mode="json")

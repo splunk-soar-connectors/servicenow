@@ -20,7 +20,7 @@ from soar_sdk.action_results import ActionOutput, OutputField, PermissiveActionO
 from soar_sdk.exceptions import ActionFailure
 from soar_sdk.logging import getLogger
 
-from ..app import app, Asset
+from ..asset import Asset
 from ..consts import SERVICENOW_SENSITIVE_PROPS
 from ..helpers import validate_path_segment
 from ..models.reference import (
@@ -187,13 +187,6 @@ def _strip_sensitive_props(record: dict) -> dict:
     }
 
 
-@app.action(
-    description="Gets object data according to the specified query",
-    action_type="investigate",
-    read_only=True,
-    summary_type=RunQuerySummary,
-    render_as="table",
-)
 def run_query(
     params: RunQueryParams, soar: SOARClient[RunQuerySummary], asset: Asset
 ) -> list[RunQueryOutput]:

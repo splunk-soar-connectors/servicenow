@@ -80,7 +80,7 @@ This app integrates with ServiceNow to perform investigative and generic actions
   - **OAuth password grant (`password`)** uses the Client ID and Client Secret. Test
     Connectivity first tries a stored refresh token. If there is no usable refresh token,
     the app uses the configured Username and Password to request an access token and a new
-    refresh token.
+    refresh token. Use an HTTPS instance URL with certificate verification enabled.
 
   - **OAuth client credentials grant (`client_credentials`)** requests a fresh access
     token using only the Client ID and Client Secret. Enable inbound client credentials
@@ -1637,13 +1637,13 @@ Read only: **False**
 
 PARAMETER | REQUIRED | DESCRIPTION | TYPE | CONTAINS
 --------- | -------- | ----------- | ---- | --------
-**http_method** | optional | The HTTP method to use for the request. | string | |
-**endpoint** | required | ServiceNow API endpoint path appended to the base URL. Do not include the base URL itself. Examples: '/api/now/table/incident' | string | |
+**http_method** | required | The HTTP method to use for the request. | string | |
+**endpoint** | required | The endpoint to send the request to. | string | |
 **headers** | optional | The headers to send with the request (JSON object). An example is {'Content-Type': 'application/json'} | string | |
 **query_parameters** | optional | Parameters to append to the URL (JSON object or query string). An example is ?key=value&key2=value2 | string | |
-**body** | optional | The request body to send. When Content-Type contains 'json', this must be a JSON object. For other content types, the body is sent as raw text. | string | |
+**body** | optional | The body to send with the request (JSON object). An example is {'key': 'value', 'key2': 'value2'} | string | |
 **timeout** | optional | The timeout for the request in seconds. | numeric | |
-**verify_ssl** | optional | Whether to verify the SSL certificate. | boolean | |
+**verify_ssl** | optional | Whether to verify the SSL certificate. Default is True. | boolean | |
 
 #### Action Output
 

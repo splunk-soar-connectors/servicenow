@@ -18,11 +18,17 @@ from typing import Any
 
 from soar_sdk.abstract import SOARClient
 from soar_sdk.params import Param, Params
-from soar_sdk.action_results import ActionOutput, OutputField, PermissiveActionOutput
+from soar_sdk.action_results import (
+    ActionOutput,
+    ActionResult,
+    OutputField,
+    PermissiveActionOutput,
+)
 from soar_sdk.exceptions import ActionFailure
 from soar_sdk.logging import getLogger
+from soar_sdk.views.template_renderer import get_template_renderer, get_templates_dir
 
-from ..app import app, Asset
+from ..asset import Asset
 from ..consts import TABLE_ENDPOINT, TICKET_ENDPOINT
 from ..helpers import validate_path_segment
 from ..servicenow_client import ServiceNowClient
@@ -62,20 +68,26 @@ class GetVariablesSummary(ActionOutput):
     num_variables: int = OutputField(example_values=[1, 2, 5])
 
 
-@app.view_handler(template="servicenow_get_variables.html")
-def get_variables_view(outputs: list[GetVariablesOutput]) -> dict:
-    """Transform get variables action results for HTML rendering."""
-    return {"results": [{"data": [output.model_dump()]} for output in outputs]}
+def get_variables_view(
+    _action: str,
+    all_app_runs: list[tuple[dict, list[ActionResult]]],
+    context: dict,
+) -> str:
+    """Render each result with the request item ID from its action parameters."""
+    # The SDK's typed view decorator only passes output data to the view.
+    results = [
+        {"param": result.get_param() or {}, "data": result.get_data()}
+        for _, action_results in all_app_runs
+        for result in action_results
+    ]
+    renderer = get_template_renderer(templates_dir=get_templates_dir(globals()))
+    html = renderer.render_template(
+        "servicenow_get_variables.html", {**context, "results": results}
+    )
+    context["prerender"] = True
+    return html
 
 
-@app.action(
-    description="Get variables for a ticket/record",
-    action_type="investigate",
-    read_only=True,
-    verbose="The System ID for this action can be obtained by the below steps. Navigate to ServiceNow platform and enter sc_item_option_mtom.LIST in the search panel in the left navigation pane. This opens the list of variables in a new tab. Click on the Parent Item and it will open the Requested Item page. Click on the Options menu available in the top-left corner of the page and select the 'Copy sys_id' option to copy the required System ID.",
-    summary_type=GetVariablesSummary,
-    view_handler=get_variables_view,
-)
 def get_variables(
     params: GetVariablesParams, soar: SOARClient[GetVariablesSummary], asset: Asset
 ) -> GetVariablesOutput:

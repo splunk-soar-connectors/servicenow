@@ -19,7 +19,7 @@ from soar_sdk.params import Param, Params
 from soar_sdk.action_results import ActionOutput, OutputField, PermissiveActionOutput
 from soar_sdk.logging import getLogger
 
-from ..app import app, Asset
+from ..asset import Asset
 from ..consts import SC_CATEGORY_ENDPOINT, DEFAULT_MAX_LIMIT
 from ..helpers import validate_positive_integer
 from ..models.reference import (
@@ -116,13 +116,6 @@ class ListCategoriesSummary(ActionOutput):
     categories_returned: int = OutputField(example_values=[5, 10, 50])
 
 
-@app.action(
-    description="Get a list of service categories",
-    action_type="investigate",
-    read_only=True,
-    summary_type=ListCategoriesSummary,
-    render_as="table",
-)
 def list_categories(
     params: ListCategoriesParams, soar: SOARClient[ListCategoriesSummary], asset: Asset
 ) -> list[CategoryOutput]:

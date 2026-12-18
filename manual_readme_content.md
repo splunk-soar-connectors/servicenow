@@ -70,7 +70,7 @@
   - **OAuth password grant (`password`)** uses the Client ID and Client Secret. Test
     Connectivity first tries a stored refresh token. If there is no usable refresh token,
     the app uses the configured Username and Password to request an access token and a new
-    refresh token.
+    refresh token. Use an HTTPS instance URL with certificate verification enabled.
 
   - **OAuth client credentials grant (`client_credentials`)** requests a fresh access
     token using only the Client ID and Client Secret. Enable inbound client credentials

@@ -14,9 +14,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-import httpx2
+from soar_sdk.auth import OAuthGrantType
 from soar_sdk.auth.client import (
     SOARAssetOAuthClient,
     OAuthClientError,
@@ -25,7 +25,7 @@ from soar_sdk.auth.client import (
     AuthorizationRequiredError,
     TokenRefreshError,
 )
-from soar_sdk.auth.models import OAuthConfig, OAuthToken
+from soar_sdk.auth.models import OAuthConfig, OAuthState, OAuthToken
 from soar_sdk.logging import getLogger
 from soar_sdk.shims.phantom.encryption_helper import encryption_helper
 
@@ -38,141 +38,121 @@ from .consts import (
 )
 
 if TYPE_CHECKING:
+    import httpx2
     from soar_sdk.asset_state import AssetState
 
 logger = getLogger()
 
-
-def migrate_legacy_oauth_state(
-    asset: Any, grant_type: str = PASSWORD_GRANT_TYPE
-) -> None:
-    """Seed SDK auth state from legacy flat OAuth token state after upgrade."""
-    grant_type = PASSWORD_GRANT_TYPE if grant_type is None else grant_type
-    auth_state = asset.auth_state
-    current_state = auth_state.get_all()
-
-    current_oauth = current_state.get("oauth")
-    if isinstance(current_oauth, dict) and current_oauth.get("token"):
-        if OAUTH_GRANT_TYPE_STATE_KEY not in current_state:
-            migrated_state = dict(current_state)
-            # Existing SDK OAuth state predates grant tracking; it can only be password grant.
-            migrated_state[OAUTH_GRANT_TYPE_STATE_KEY] = PASSWORD_GRANT_TYPE
-            auth_state.put_all(migrated_state)
-        return
-
-    if grant_type != PASSWORD_GRANT_TYPE:
-        return
-
-    legacy_state = auth_state.backend.load_state() or {}
-    legacy_token = legacy_state.get("oauth_token")
-    if not isinstance(legacy_token, dict):
-        return
-
-    access_token = legacy_token.get("access_token")
-    refresh_token = legacy_token.get("refresh_token")
-
-    if legacy_state.get("is_encrypted"):
-        if access_token:
-            access_token = encryption_helper.decrypt(access_token, auth_state.asset_id)
-        if refresh_token:
-            refresh_token = encryption_helper.decrypt(
-                refresh_token, auth_state.asset_id
-            )
-
-    if not access_token and not refresh_token:
-        return
-
-    sdk_token: dict[str, Any] = {
-        "access_token": access_token or "",
-        "token_type": legacy_token.get("token_type") or "Bearer",
-    }
-
-    if refresh_token:
-        sdk_token["refresh_token"] = refresh_token
-        sdk_token["expires_at"] = 0
-
-    if scope := legacy_token.get("scope"):
-        sdk_token["scope"] = scope
-
-    migrated_state = dict(current_state)
-    migrated_state["oauth"] = {
-        "token": sdk_token,
-        "client_id": asset.client_id,
-    }
-    migrated_state[OAUTH_GRANT_TYPE_STATE_KEY] = PASSWORD_GRANT_TYPE
-    auth_state.put_all(migrated_state)
+LEGACY_CLIENT_ID_STATE_KEY = "oauth_client_id"
+SDK_PASSWORD_STATE_KEY = "oauth_password"  # noqa: S105  # pragma: allowlist secret
 
 
 class ServiceNowOAuthClient(SOARAssetOAuthClient):
-    """
-    Extended OAuth client with ServiceNow OAuth support.
-
-    Extends the SDK's OAuth client to add:
-    - Resource Owner Password Credentials grant (backward compatibility)
-    - Automatic token refresh and state persistence
-    """
+    """Apply ServiceNow's token acquisition policy to the SDK OAuth client."""
 
     def __init__(
         self,
-        *args: Any,
+        config: OAuthConfig,
+        auth_state: AssetState,
+        *,
         username: str | None = None,
         password: str | None = None,
-        grant_type: str = PASSWORD_GRANT_TYPE,
-        **kwargs: Any,
+        http_client: httpx2.Client | None = None,
+        verify_ssl: bool = True,
+        timeout: float = DEFAULT_REQUEST_TIMEOUT,
     ) -> None:
-        super().__init__(*args, **kwargs)
-        grant_type = PASSWORD_GRANT_TYPE if grant_type is None else grant_type
-        if grant_type not in VALID_GRANT_TYPES:
-            raise OAuthClientError(
-                "Unsupported OAuth grant type configured. Supported values are: "
-                f"{', '.join(sorted(VALID_GRANT_TYPES))}."
-            )
+        super().__init__(
+            config,
+            auth_state,
+            http_client=http_client,
+            verify_ssl=verify_ssl,
+            timeout=timeout,
+        )
+        self._asset_auth_state = auth_state
         self._username = username
         self._password = password
-        self._grant_type = grant_type
-
-    def _clear_token_if_grant_type_changed(self) -> None:
-        current_state = self._auth_state.get_all()
-        oauth_state = current_state.get("oauth")
-        if not isinstance(oauth_state, dict) or not oauth_state.get("token"):
-            return
-
-        stored_grant_type = current_state.get(OAUTH_GRANT_TYPE_STATE_KEY)
-        if stored_grant_type is None:
-            stored_grant_type = PASSWORD_GRANT_TYPE
-
-        if stored_grant_type != self._grant_type:
-            logger.info(
-                "OAuth grant type changed from %s to %s; clearing stored token",
-                stored_grant_type,
-                self._grant_type,
-            )
-            self._clear_tokens()
 
     def get_stored_token(self) -> OAuthToken | None:
-        self._clear_token_if_grant_type_changed()
+        if (
+            self.config.grant_type == OAuthGrantType.CLIENT_CREDENTIALS
+            and self._asset_auth_state.get_all().get(OAUTH_GRANT_TYPE_STATE_KEY)
+            != CLIENT_CREDENTIALS_GRANT_TYPE
+        ):
+            # Older connector versions could store password tokens under "oauth".
+            return None
         return super().get_stored_token()
 
     def _store_token(self, token: OAuthToken) -> None:
-        # Extend SDK token storage with the ServiceNow grant type that produced it.
-        super()._store_token(token)
-
-        current_state = self._auth_state.get_all()
-        oauth_state = current_state.get("oauth")
-        if not isinstance(oauth_state, dict):
+        if self.config.grant_type == OAuthGrantType.PASSWORD:
+            if not token.refresh_token:
+                raise OAuthClientError(
+                    "Password grant token response is missing a refresh token."
+                )
+            super()._store_token(token)
             return
 
-        current_state["oauth"] = oauth_state
-        current_state[OAUTH_GRANT_TYPE_STATE_KEY] = self._grant_type
-        self._auth_state.put_all(current_state)
+        # Store the client credentials token and its grant marker in one write.
+        oauth_state = OAuthState(token=token, client_id=self.config.client_id)
+        current_state = self._asset_auth_state.get_all()
+        current_state["oauth"] = oauth_state.model_dump(mode="json", exclude_none=True)
+        current_state[OAUTH_GRANT_TYPE_STATE_KEY] = CLIENT_CREDENTIALS_GRANT_TYPE
+        self._asset_auth_state.put_all(current_state)
+
+    def _legacy_password_refresh_token(self) -> str | None:
+        """Read a compatible legacy refresh token without importing its access token."""
+        current_state = self._asset_auth_state.get_all()
+        if SDK_PASSWORD_STATE_KEY in current_state:
+            return None
+
+        if "oauth" in current_state:
+            oauth = current_state["oauth"]
+            if (
+                not isinstance(oauth, dict)
+                or oauth.get("client_id") != self.config.client_id
+                or current_state.get(OAUTH_GRANT_TYPE_STATE_KEY)
+                not in (None, PASSWORD_GRANT_TYPE)
+            ):
+                return None
+            token = oauth.get("token")
+            refresh_token = (
+                token.get("refresh_token") if isinstance(token, dict) else None
+            )
+            return refresh_token if isinstance(refresh_token, str) else None
+
+        legacy_state = self._asset_auth_state.backend.load_state()
+        if not isinstance(legacy_state, dict):
+            return None
+        legacy_token = legacy_state.get("oauth_token")
+        if not isinstance(legacy_token, dict):
+            return None
+
+        # Older password-grant state omitted both fields. ServiceNow must
+        # accept a refresh with the configured client before we save a token.
+        has_legacy_identity = (
+            OAUTH_GRANT_TYPE_STATE_KEY in legacy_state
+            or LEGACY_CLIENT_ID_STATE_KEY in legacy_state
+        )
+        if has_legacy_identity and (
+            legacy_state.get(OAUTH_GRANT_TYPE_STATE_KEY) != PASSWORD_GRANT_TYPE
+            or legacy_state.get(LEGACY_CLIENT_ID_STATE_KEY) != self.config.client_id
+        ):
+            return None
+        refresh_token = legacy_token.get("refresh_token")
+        if not isinstance(refresh_token, str) or not refresh_token:
+            return None
+        if legacy_state.get("is_encrypted"):
+            try:
+                return encryption_helper.decrypt(
+                    refresh_token, self._asset_auth_state.asset_id
+                )
+            except Exception:
+                logger.warning("Could not decrypt the legacy ServiceNow refresh token")
+                return None
+        return refresh_token
 
     def get_valid_token(self, *, auto_refresh: bool = True) -> OAuthToken:
-        """
-        Get a valid token, falling back to password grant when needed.
-
-        Overrides the SDK base to support the password grant flow for legacy instances.
-        """
-        if self._grant_type == CLIENT_CREDENTIALS_GRANT_TYPE:
+        """Reuse stored tokens and acquire a new ServiceNow token when needed."""
+        if self.config.grant_type == OAuthGrantType.CLIENT_CREDENTIALS:
             return self._get_valid_client_credentials_token(auto_refresh=auto_refresh)
 
         return self._get_valid_password_grant_token(auto_refresh=auto_refresh)
@@ -197,24 +177,21 @@ class ServiceNowOAuthClient(SOARAssetOAuthClient):
         self, *, auto_refresh: bool = True
     ) -> OAuthToken:
         try:
+            if auto_refresh and (
+                refresh_token := self._legacy_password_refresh_token()
+            ):
+                return self.refresh_token(refresh_token)
             return super().get_valid_token(auto_refresh=auto_refresh)
         except (
             TokenExpiredError,
             AuthorizationRequiredError,
-            TokenRefreshError,
             ConfigurationChangedError,
-        ) as e:
-            if not (self._username and self._password):
-                raise OAuthClientError(
-                    "OAuth authentication requires username and password to generate a "
-                    "ServiceNow OAuth token when no valid refresh token is available."
-                ) from e
-
-            logger.info("Fetching new token with legacy password grant")
-            return self.fetch_token_with_password(self._username, self._password)
+            TokenRefreshError,
+        ):
+            return self._exchange_password()
 
     def refresh_token(self, refresh_token: str) -> OAuthToken:
-        if self._grant_type == CLIENT_CREDENTIALS_GRANT_TYPE:
+        if self.config.grant_type == OAuthGrantType.CLIENT_CREDENTIALS:
             logger.info("Fetching new token with client credentials grant")
             return self.fetch_token_with_client_credentials()
 
@@ -225,13 +202,13 @@ class ServiceNowOAuthClient(SOARAssetOAuthClient):
                 raise
 
             logger.info("Refresh token failed; falling back to legacy password grant")
-            return self.fetch_token_with_password(self._username, self._password)
+            return self._exchange_password()
 
     def force_new_token(self) -> OAuthToken:
         """
         Fetch a fresh OAuth token without discarding the stored refresh token.
         """
-        if self._grant_type == CLIENT_CREDENTIALS_GRANT_TYPE:
+        if self.config.grant_type == OAuthGrantType.CLIENT_CREDENTIALS:
             logger.info("Fetching new token with client credentials grant")
             return self.fetch_token_with_client_credentials()
 
@@ -240,76 +217,25 @@ class ServiceNowOAuthClient(SOARAssetOAuthClient):
         except ConfigurationChangedError:
             token = None
 
-        if token and token.refresh_token:
-            return self.refresh_token(token.refresh_token)
-
-        if self._username and self._password:
-            logger.info("Fetching new token with legacy password grant")
-            return self.fetch_token_with_password(self._username, self._password)
-
-        raise OAuthClientError(
-            "OAuth authentication requires a stored refresh token or username and "
-            "password to generate a fresh ServiceNow OAuth token."
+        refresh_token = (
+            token.refresh_token if token else self._legacy_password_refresh_token()
         )
+        if refresh_token:
+            return self.refresh_token(refresh_token)
 
-    def fetch_token_with_password(
-        self,
-        username: str,
-        password: str,
-        *,
-        extra_params: dict[str, Any] | None = None,
-    ) -> OAuthToken:
-        """
-        Fetch an access token using Resource Owner Password Credentials grant.
-        Kept for backward compatibility with legacy ServiceNow OAuth assets.
-        """
-        logger.debug("Fetching OAuth token with legacy password grant")
+        return self._exchange_password()
 
-        data: dict[str, Any] = {
-            "grant_type": PASSWORD_GRANT_TYPE,
-            "client_id": self._config.client_id,
-            "username": username,
-            "password": password,
-        }
-
-        if self._config.client_secret:
-            data["client_secret"] = self._config.client_secret
-
-        scope = self._config.get_scope_string()
-        if scope:
-            data["scope"] = scope
-
-        if extra_params:
-            data.update(extra_params)
-
-        try:
-            response = self._http_client.post(
-                self._config.token_endpoint,
-                data=data,
-                timeout=self._timeout,
-            )
-            response.raise_for_status()
-            token_data = response.json()
-
-        except httpx2.HTTPStatusError as e:
-            error_detail = self._extract_error_detail(e.response)
+    def _exchange_password(self) -> OAuthToken:
+        if not self._username or not self._password:
             raise OAuthClientError(
-                f"Password grant token request failed: {error_detail}"
-            ) from e
-
-        except httpx2.RequestError as e:
-            raise OAuthClientError(f"Password grant token request failed: {e}") from e
-
-        token = OAuthToken.model_validate(token_data)
-        if not token.refresh_token:
-            raise OAuthClientError(
-                "Password grant token response is missing a refresh token."
+                "OAuth authentication requires username and password to generate a "
+                "ServiceNow OAuth token when no valid refresh token is available."
             )
 
-        self._store_token(token)
-        logger.debug("OAuth token fetched and stored successfully")
-
-        return token
+        logger.info("Fetching new token with legacy password grant")
+        return self.fetch_token_with_password(
+            username=self._username, password=self._password
+        )
 
 
 def create_servicenow_oauth_client(
@@ -320,20 +246,27 @@ def create_servicenow_oauth_client(
     *,
     username: str | None = None,
     password: str | None = None,
-    grant_type: str = PASSWORD_GRANT_TYPE,
+    grant_type: str | None = PASSWORD_GRANT_TYPE,
     verify_ssl: bool = True,
     timeout: float = DEFAULT_REQUEST_TIMEOUT,
 ) -> ServiceNowOAuthClient:
     """
     Factory function to create a ServiceNow OAuth client.
     """
-    base_url = base_url.rstrip("/")
+    if grant_type is None:
+        grant_type = PASSWORD_GRANT_TYPE
+    if grant_type not in VALID_GRANT_TYPES:
+        raise OAuthClientError(
+            "Unsupported OAuth grant type configured. Supported values are: "
+            f"{', '.join(sorted(VALID_GRANT_TYPES))}."
+        )
 
     config = OAuthConfig(
         client_id=client_id,
         client_secret=client_secret,
-        token_endpoint=f"{base_url}/oauth_token.do",
-        authorization_endpoint=None,
+        token_endpoint=f"{base_url.rstrip('/')}/oauth_token.do",
+        grant_type=OAuthGrantType(grant_type),
+        token_endpoint_auth_method="client_secret_post",  # noqa: S106
     )
 
     return ServiceNowOAuthClient(
@@ -341,7 +274,6 @@ def create_servicenow_oauth_client(
         auth_state=auth_state,
         username=username,
         password=password,
-        grant_type=grant_type,
         verify_ssl=verify_ssl,
         timeout=timeout,
     )

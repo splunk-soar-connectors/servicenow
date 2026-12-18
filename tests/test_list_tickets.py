@@ -45,4 +45,4 @@ def test_list_tickets_rejects_zero_max_results_before_pagination(monkeypatch):
         ActionFailure,
         match="Please provide a positive integer value in the max_results parameter",
     ):
-        module.list_tickets.__wrapped__(params, SimpleNamespace(), SimpleNamespace())
+        module.list_tickets(params, SimpleNamespace(), SimpleNamespace())

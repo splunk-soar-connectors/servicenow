@@ -21,7 +21,7 @@ from soar_sdk.exceptions import ActionFailure
 from soar_sdk.action_results import OutputField, PermissiveActionOutput
 from soar_sdk.logging import getLogger
 
-from ..app import app, Asset
+from ..asset import Asset
 from ..consts import SC_CATALOG_ENDPOINT, SC_CATEGORY_ENDPOINT, DEFAULT_MAX_LIMIT
 from ..helpers import validate_path_segment, validate_positive_integer
 from ..models.reference import (
@@ -240,7 +240,6 @@ def _reference_value(value: object) -> object:
     return value
 
 
-@app.view_handler(template="servicenow_describe_service_catalog.html")
 def describe_service_catalog_view(outputs: list[DescribeServiceCatalogOutput]) -> dict:
     """Transform describe service catalog action results for HTML rendering."""
     data = []
@@ -252,12 +251,6 @@ def describe_service_catalog_view(outputs: list[DescribeServiceCatalogOutput]) -
     return {"results": [{"data": data}]}
 
 
-@app.action(
-    description="Fetches the details of a catalog",
-    action_type="investigate",
-    read_only=True,
-    view_handler=describe_service_catalog_view,
-)
 def describe_service_catalog(
     params: DescribeServiceCatalogParams, soar: SOARClient, asset: Asset
 ) -> DescribeServiceCatalogOutput:

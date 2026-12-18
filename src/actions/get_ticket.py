@@ -21,7 +21,7 @@ from soar_sdk.action_results import ActionOutput, OutputField, PermissiveActionO
 from soar_sdk.logging import getLogger
 from soar_sdk.exceptions import ActionFailure
 
-from ..app import app, Asset
+from ..asset import Asset
 from ..helpers import validate_path_segment
 from ..models.reference import (
     ReferenceOutput,
@@ -294,14 +294,6 @@ class GetTicketSummary(ActionOutput):
     )
 
 
-@app.action(
-    description="Get ticket/record information",
-    action_type="investigate",
-    read_only=True,
-    render_as="table",
-    verbose="If the <b>table</b> value is not specified, the action defaults to the <b>incident</b>. Users can provide a valid ticket number in the 'id' parameter or check the 'is_sys_id' parameter and provide a valid <b>SYS ID</b> in the 'id' parameter. Users can get the <b>SYS ID</b> value for any ticket from the results of the <b>List Tickets</b> action run.",
-    summary_type=GetTicketSummary,
-)
 def get_ticket(
     params: GetTicketParams, soar: SOARClient[GetTicketSummary], asset: Asset
 ) -> GetTicketOutput:

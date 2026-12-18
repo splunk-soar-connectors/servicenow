@@ -58,7 +58,7 @@ def test_create_ticket_short_description_override(monkeypatch, explicit):
     params = module.CreateTicketParams(
         fields='{"short_description":"keep"}', **explicit
     )
-    result = module.create_ticket.__wrapped__(params, FakeSoar(), object())
+    result = module.create_ticket(params, FakeSoar(), object())
 
     expected_description = explicit.get("short_description") or "keep"
     assert requests == [
@@ -110,7 +110,7 @@ def test_create_ticket_attachment_failure_preserves_created_ticket(monkeypatch):
         fields="",
     )
 
-    result = module.create_ticket.__wrapped__(params, FakeSoar(), SimpleNamespace())
+    result = module.create_ticket(params, FakeSoar(), SimpleNamespace())
 
     assert result.get_status() is False
     assert result.get_param() == params.model_dump(mode="json")

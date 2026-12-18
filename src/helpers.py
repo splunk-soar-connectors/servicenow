@@ -40,27 +40,13 @@ def validate_path_segment(name: str, value: object) -> str:
     return str(value)
 
 
-def validate_positive_integer(name: str, value: Optional[object], default: int) -> int:
-    if value is None:
-        return default
-
-    try:
-        integer_value = int(value)
-    except (TypeError, ValueError) as e:
-        raise ActionFailure(
-            f"Please provide a valid integer value in the {name} parameter"
-        ) from e
-
-    if integer_value != value and not isinstance(value, str):
-        raise ActionFailure(
-            f"Please provide a valid integer value in the {name} parameter"
-        )
-
+def validate_positive_integer(name: str, value: int | None, default: int) -> int:
+    """Require a positive value after SDK parameter/asset type validation."""
+    integer_value = default if value is None else value
     if integer_value <= 0:
         raise ActionFailure(
             f"Please provide a positive integer value in the {name} parameter"
         )
-
     return integer_value
 
 

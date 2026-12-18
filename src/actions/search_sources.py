@@ -20,7 +20,7 @@ from soar_sdk.action_results import ActionOutput, OutputField, PermissiveActionO
 from soar_sdk.logging import getLogger
 from soar_sdk.exceptions import ActionFailure
 
-from ..app import app, Asset
+from ..asset import Asset
 from ..consts import (
     SEARCH_SOURCES_ENDPOINT,
     SEARCH_DEFAULT_PAGE,
@@ -131,13 +131,6 @@ class SearchSourcesOutput(PermissiveActionOutput):
     term: str | None = OutputField(example_values=["Resolved"])
 
 
-@app.action(
-    description="Search for records across multiple tables",
-    action_type="investigate",
-    read_only=True,
-    summary_type=SearchSourcesSummary,
-    verbose="To find the list of search source IDs for the <b>sysparm_search_sources</b> parameter, follow this path in servicenow UI: All > Workspace Experience > Administration > Search Sources. Once there, click with two fingers/right click on the source name and copy the sys_id.",
-)
 def search_sources(
     params: SearchSourcesParams, soar: SOARClient[SearchSourcesSummary], asset: Asset
 ) -> SearchSourcesOutput:
@@ -156,11 +149,10 @@ def search_sources(
 
     sysparm_search_sources_str = ",".join(search_sources_list)
 
-    result_data = _search_sources_with_pagination(
+    result_data, total_records = _search_sources_with_pagination(
         client, sysparm_term, sysparm_search_sources_str
     )
 
-    total_records = int(result_data.get("result_count", 0))
     logger.info(f"Search completed successfully. Total records: {total_records}")
     soar.set_summary(SearchSourcesSummary(total_records=total_records))
 
@@ -176,8 +168,8 @@ def _parse_search_sources(search_sources_str: str) -> list[str]:
 
 def _search_sources_with_pagination(
     client: ServiceNowClient, sysparm_term: str, sysparm_search_sources: str
-) -> dict:
-    """Aggregate paginated ServiceNow text search results across sources."""
+) -> tuple[dict, int]:
+    """Return merged search results and the last page's reported count."""
     params = {
         "sysparm_term": sysparm_term,
         "sysparm_search_sources": sysparm_search_sources,
@@ -245,7 +237,7 @@ def _search_sources_with_pagination(
         # Move to next page
         params["sysparm_page"] += 1
 
-    return aggregate_result or {}
+    return aggregate_result or {}, total_item_count
 
 
 def _index_search_results_by_sys_id(search_results: list[dict]) -> dict[str, dict]:

@@ -19,7 +19,7 @@ from soar_sdk.params import Param, Params
 from soar_sdk.action_results import ActionOutput, OutputField, PermissiveActionOutput
 from soar_sdk.logging import getLogger
 
-from ..app import app, Asset
+from ..asset import Asset
 from ..consts import DEFAULT_MAX_LIMIT, TABLE_ENDPOINT
 from ..helpers import validate_path_segment, validate_positive_integer
 from ..models.reference import (
@@ -168,14 +168,6 @@ class ListTicketsSummary(ActionOutput):
     total_tickets: int = OutputField(example_values=[10, 50, 100])
 
 
-@app.action(
-    description="Get a list of tickets/records",
-    action_type="investigate",
-    read_only=True,
-    summary_type=ListTicketsSummary,
-    render_as="table",
-    verbose="Steps for getting the required filter query are as follows: In the ServiceNow instance, navigate to the required table's page. Create the query in the ServiceNow UI. On the top-left corner of the page, right-click on the query string and select the 'Copy query' option to copy the required query string. This query string can be further used or modified as per the user's need to provide in the filter parameter of the action. If the <b>table</b> value is not specified, the action defaults to the <b>incident</b>. If the <b>max_results</b> value is not specified, the action defaults to <b>100</b>. For specifying and getting the filter to work correctly, below is the criteria for the date-time fields: <ul><li>If the user provides date-time filter based on local timezone as selected on the ServiceNow settings, follow the syntax i.e. sys_created_on>javascript:gs.dateGenerate('YYYY-MM-DD','HH:mm:SS'). </li> <li>If the user provides a date-time filter based on GMT/UTC timezone, follow the syntax i.e. sys_created_on>YYYY-MM-DD HH:mm:SS.</li></ul>",
-)
 def list_tickets(
     params: ListTicketsParams, soar: SOARClient[ListTicketsSummary], asset: Asset
 ) -> list[ListTicketOutput]:

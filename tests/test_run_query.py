@@ -81,7 +81,7 @@ def test_run_query_preserves_filter_and_options_on_every_page(monkeypatch, asset
         max_results=2,
     )
 
-    outputs = run_query.__wrapped__(params, soar, asset)
+    outputs = run_query(params, soar, asset)
 
     assert [output.number for output in outputs] == ["INC001", "INC002"]
     assert summaries[0].total_tickets == 2

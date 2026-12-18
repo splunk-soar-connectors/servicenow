@@ -23,6 +23,7 @@ from soar_sdk.exceptions import ActionFailure
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from src.app import app
 from src.servicenow_client import ServiceNowClient
 
 
@@ -30,13 +31,13 @@ def capture_failures(monkeypatch, module, asset):
     results = []
     soar = SimpleNamespace(set_message=lambda message: None)
     monkeypatch.setattr(
-        module.app,
+        app,
         "_build_magic_args",
         lambda *args, **kwargs: {"soar": soar, "asset": asset},
     )
-    monkeypatch.setattr(module.app.actions_manager, "add_result", results.append)
+    monkeypatch.setattr(app.actions_manager, "add_result", results.append)
     monkeypatch.setattr(
-        module.app.actions_manager,
+        app.actions_manager,
         "add_exception",
         lambda error: pytest.fail(f"Unexpected generic exception: {error}"),
     )
@@ -88,7 +89,7 @@ def test_ticket_resolution_errors_are_controlled(
     soar, results = capture_failures(monkeypatch, module, object())
     params = getattr(module, params_class)(**values)
 
-    assert getattr(module, action)(params, soar) is False
+    assert app.get_actions()[action](params, soar) is False
     assert len(results) == 1
     assert results[0].get_status() is False
     assert "Traceback" not in results[0].get_message()
@@ -113,7 +114,7 @@ def test_missing_catalog_item_is_controlled(monkeypatch, response):
     soar, results = capture_failures(monkeypatch, module, object())
 
     assert (
-        module.describe_catalog_item(
+        app.get_actions()["describe_catalog_item"](
             module.DescribeCatalogItemParams(sys_id="item-id"), soar
         )
         is False
@@ -150,7 +151,7 @@ def test_connectivity_operational_errors_are_controlled(monkeypatch, stage):
     monkeypatch.setattr(module, "ServiceNowClient", lambda asset: client)
     soar, results = capture_failures(monkeypatch, module, asset)
 
-    assert module.test_connectivity(soar=soar) is False
+    assert app.get_actions()["test_connectivity"](soar=soar) is False
     message = results[0].get_message()
     assert "Test Connectivity Failed" in message
     assert "Traceback" not in message
@@ -178,4 +179,4 @@ def test_connectivity_programming_error_is_not_reclassified(monkeypatch):
     client = SimpleNamespace(asset=asset, make_rest_call=request)
     monkeypatch.setattr(module, "ServiceNowClient", lambda asset: client)
     with pytest.raises(RuntimeError, match="Unexpected defect"):
-        module.test_connectivity.__wrapped__(SimpleNamespace(), asset)
+        module.test_connectivity(SimpleNamespace(), asset)

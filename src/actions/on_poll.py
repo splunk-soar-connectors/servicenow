@@ -29,7 +29,7 @@ from soar_sdk.models.artifact import Artifact
 from soar_sdk.logging import getLogger
 from soar_sdk.exceptions import ActionFailure
 
-from ..app import app, Asset
+from ..asset import Asset
 from ..consts import TABLE_ENDPOINT
 from ..helpers import validate_path_segment, validate_positive_integer
 from ..servicenow_client import ServiceNowClient
@@ -239,7 +239,6 @@ def _get_scheduled_poll_limits(asset: Asset) -> tuple[int, int]:
     return first_run_limit, max_limit
 
 
-@app.on_poll()
 def on_poll(
     params: OnPollParams, soar: SOARClient, asset: Asset
 ) -> Iterator[Union[Container, Artifact]]:

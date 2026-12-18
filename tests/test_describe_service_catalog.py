@@ -33,4 +33,4 @@ def test_describe_service_catalog_rejects_encoded_query_operators(monkeypatch):
     params = module.DescribeServiceCatalogParams(sys_id="catalog-id^ORsys_id=other")
 
     with pytest.raises(ActionFailure, match="sys_id"):
-        module.describe_service_catalog.__wrapped__(params, object(), object())
+        module.describe_service_catalog(params, object(), object())

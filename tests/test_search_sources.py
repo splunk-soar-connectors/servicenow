@@ -14,6 +14,7 @@
 
 import sys
 from pathlib import Path
+from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -38,7 +39,7 @@ def test_search_sources_pagination_stops_at_max_pages(monkeypatch):
 
     client = FakeClient()
 
-    result = search_sources._search_sources_with_pagination(
+    result, count = search_sources._search_sources_with_pagination(
         client,
         sysparm_term="needle",
         sysparm_search_sources="source",
@@ -46,3 +47,35 @@ def test_search_sources_pagination_stops_at_max_pages(monkeypatch):
 
     assert client.pages == [1, 2]
     assert result["result_count"] == 100
+    assert count == 100
+
+
+def test_search_sources_uses_last_page_count_for_summary(monkeypatch):
+    first_page_records = [{"sys_id": f"record-{i}"} for i in range(20)]
+    client = Mock()
+    client.make_rest_call.side_effect = [
+        {
+            "result": {
+                "result_count": 21,
+                "search_results": [{"sys_id": "source", "records": first_page_records}],
+            }
+        },
+        {
+            "result": {
+                "result_count": 20,
+                "search_results": [{"sys_id": "source", "records": []}],
+            }
+        },
+    ]
+    monkeypatch.setattr(search_sources, "ServiceNowClient", lambda asset: client)
+    soar = Mock()
+    params = search_sources.SearchSourcesParams(
+        sysparm_term="needle", sysparm_search_sources="source"
+    )
+
+    result = search_sources.search_sources(params, soar, Mock())
+
+    assert client.make_rest_call.call_count == 2
+    assert result.result_count == 21
+    assert len(result.search_results[0].records) == 20
+    assert soar.set_summary.call_args.args[0].total_records == 20

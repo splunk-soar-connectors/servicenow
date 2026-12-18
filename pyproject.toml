@@ -7,8 +7,7 @@ requires-python = ">=3.13, <3.14"
 authors = [
 ]
 dependencies = [
-    "httpx2==2.18.1",
-    "splunk-soar-sdk==9.0.1",
+    "splunk-soar-sdk==10.1.0",
 ]
 
 [tool.soar.app]
@@ -47,6 +46,7 @@ fix = true
 target-version = "py39"
 
 [tool.pytest.ini_options]
+testpaths = ["tests"]
 markers = [
     "integration: tests that require live ServiceNow credentials",
 ]

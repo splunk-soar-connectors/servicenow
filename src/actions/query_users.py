@@ -21,7 +21,7 @@ from soar_sdk.params import Param, Params
 from soar_sdk.action_results import ActionOutput, OutputField, PermissiveActionOutput
 from soar_sdk.logging import getLogger
 
-from ..app import app, Asset
+from ..asset import Asset
 from ..consts import DEFAULT_MAX_LIMIT, TABLE_ENDPOINT
 from ..helpers import validate_positive_integer
 from ..models.reference import UrlMd5ReferenceOutput, UrlReferenceOutput
@@ -119,13 +119,6 @@ class QueryUsersSummary(ActionOutput):
     total_users: int = OutputField(example_values=[1])
 
 
-@app.action(
-    description="Gets user data according to the specified query, username, or system ID",
-    action_type="investigate",
-    read_only=True,
-    summary_type=QueryUsersSummary,
-    render_as="table",
-)
 def query_users(
     params: QueryUsersParams, soar: SOARClient[QueryUsersSummary], asset: Asset
 ) -> list[QueryUserOutput]:

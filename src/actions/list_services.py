@@ -24,7 +24,7 @@ from soar_sdk.action_results import (
 )
 from soar_sdk.logging import getLogger
 
-from ..app import app, Asset
+from ..asset import Asset
 from ..consts import DEFAULT_MAX_LIMIT
 from ..helpers import validate_path_segment, validate_positive_integer
 from ..models.reference import (
@@ -161,14 +161,6 @@ class ListServicesSummary(ActionOutput):
     services_returned: int = OutputField(example_values=[3])
 
 
-@app.action(
-    description="Get a list of items",
-    action_type="investigate",
-    read_only=True,
-    verbose="The 'search text' parameter will search the text in the 'Name', 'Display Name', 'Short Description', and 'Description' fields of an item.",
-    summary_type=ListServicesSummary,
-    render_as="table",
-)
 def list_services(
     params: ListServicesParams, soar: SOARClient[ListServicesSummary], asset: Asset
 ) -> list[ServiceItemOutput]:

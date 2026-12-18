@@ -88,9 +88,7 @@ def _run_with_response(monkeypatch, asset, response, captured=None):
 
     monkeypatch.setattr(module, "ServiceNowClient", FakeServiceNowClient)
     monkeypatch.setattr(module, "_get_severity", lambda _soar, _asset: "medium")
-    emitted = list(
-        module.on_poll.__wrapped__(ScheduledPollParams(), SimpleNamespace(), asset)
-    )
+    emitted = list(module.on_poll(ScheduledPollParams(), SimpleNamespace(), asset))
     return module, emitted, captured
 
 
@@ -233,7 +231,7 @@ def test_utc_checkpoint_query_is_independent_of_asset_timezone(monkeypatch):
             }
         )
         list(
-            module.on_poll.__wrapped__(
+            module.on_poll(
                 ScheduledPollParams(),
                 SimpleNamespace(),
                 _asset(state, timezone_name),
@@ -293,16 +291,12 @@ def test_migrated_checkpoint_is_used_after_restart(monkeypatch):
         {"last_time": "2025-09-03 02:00:00", "first_run": False},
     )
     asset = _asset(state, "America/Los_Angeles")
-    first = list(
-        module.on_poll.__wrapped__(ScheduledPollParams(), SimpleNamespace(), asset)
-    )
+    first = list(module.on_poll(ScheduledPollParams(), SimpleNamespace(), asset))
 
     restarted_state = IngestState(dict(state))
     restarted_asset = _asset(restarted_state, "UTC")
     second = list(
-        module.on_poll.__wrapped__(
-            ScheduledPollParams(), SimpleNamespace(), restarted_asset
-        )
+        module.on_poll(ScheduledPollParams(), SimpleNamespace(), restarted_asset)
     )
 
     assert _source_ids(first) == ["id-1", "id-1"]
@@ -331,7 +325,7 @@ def test_legacy_checkpoint_is_not_advanced_when_request_fails(monkeypatch):
 
     with pytest.raises(Exception, match="Failed to fetch issues from ServiceNow"):
         list(
-            module.on_poll.__wrapped__(
+            module.on_poll(
                 ScheduledPollParams(),
                 SimpleNamespace(),
                 _asset(state, "America/Los_Angeles"),
@@ -363,9 +357,7 @@ def test_partial_generator_consumption_does_not_advance_checkpoint(monkeypatch):
     monkeypatch.setattr(module, "ServiceNowClient", FakeServiceNowClient)
     monkeypatch.setattr(module, "_get_severity", lambda _soar, _asset: "medium")
 
-    generator = module.on_poll.__wrapped__(
-        ScheduledPollParams(), SimpleNamespace(), _asset(state)
-    )
+    generator = module.on_poll(ScheduledPollParams(), SimpleNamespace(), _asset(state))
     next(generator)
 
     assert state["last_time_epoch_ms"] == 1756890000000
@@ -421,9 +413,7 @@ def test_migrated_checkpoint_includes_boundary_and_newer_records_only(monkeypatc
     )
 
     emitted = list(
-        module.on_poll.__wrapped__(
-            ScheduledPollParams(), SimpleNamespace(), _asset(state)
-        )
+        module.on_poll(ScheduledPollParams(), SimpleNamespace(), _asset(state))
     )
 
     assert _source_ids(emitted) == [
@@ -490,9 +480,7 @@ def test_all_same_timestamp_records_are_eventually_ingested(monkeypatch):
     observed = set()
 
     for _ in range(3):
-        emitted = list(
-            module.on_poll.__wrapped__(ScheduledPollParams(), SimpleNamespace(), asset)
-        )
+        emitted = list(module.on_poll(ScheduledPollParams(), SimpleNamespace(), asset))
         observed.update(_source_ids(emitted))
 
     assert observed == {"id-a", "id-b", "id-c", "id-d"}
@@ -521,12 +509,8 @@ def test_record_visible_after_empty_poll_is_not_skipped(monkeypatch):
     state = IngestState({"first_run": True, "last_time": ""})
     asset = _asset(state, max_container=10)
 
-    first_poll = list(
-        module.on_poll.__wrapped__(ScheduledPollParams(), SimpleNamespace(), asset)
-    )
-    second_poll = list(
-        module.on_poll.__wrapped__(ScheduledPollParams(), SimpleNamespace(), asset)
-    )
+    first_poll = list(module.on_poll(ScheduledPollParams(), SimpleNamespace(), asset))
+    second_poll = list(module.on_poll(ScheduledPollParams(), SimpleNamespace(), asset))
 
     assert first_poll == []
     assert _source_ids(second_poll) == ["late", "late"]

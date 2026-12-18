@@ -26,7 +26,7 @@ from soar_sdk.action_results import (
 from soar_sdk.logging import getLogger
 from soar_sdk.exceptions import ActionFailure
 
-from ..app import app, Asset
+from ..asset import Asset
 from ..consts import TICKET_ENDPOINT
 from ..helpers import (
     build_failed_attachment_result,
@@ -303,14 +303,6 @@ def _build_failed_attachment_result(
     )
 
 
-@app.action(
-    description="Update ticket/record information",
-    action_type="generic",
-    read_only=False,
-    render_as="table",
-    verbose='Update an already existing ticket with the values that are specified in the <b>fields</b> parameter. The user has to know the key names to set in this parameter. Study the results of the <b>get ticket</b> action to get more info about all the properties that can be updated. The JSON that is specified in the \'fields\' parameter should have the keys and values specified in double-quotes string format, except in case of boolean values, which should be either <i>True</i> or <i>False</i> (without any single quotes); for example: {\\"short_description\\": \\"Zeus, multiple actions need to be taken\\", \\"made_sla\\": False}<br><br>The action first attempts to update the ticket with the values in <b>fields</b>. If this call is successful, it continues to attach the file specified in <b>vault_id</b>. These are two separate calls made to ServiceNow.<br><br>ServiceNow restricts the upload time and the file size of attached files, which may cause file uploads (of attachments) to fail. These values can be configured by an admin on the ServiceNow device. As of this writing, please go to <a href=\\"https://support.servicenow.com/kb?id=kb_article_view&sysparm_article=KB0718101\\" target=\\"_blank\\">this link</a> on the ServiceNow Website for more information.<br><br>For updating the timeout for attaching the file please go to <b>System Definition</b>-><b>Transaction Quota Rules</b>. Update the <b>maximum duration</b> field as per your requirement in <b>REST Attachment API request timeout</b> or/and <b>REST and JSON Catch ALL</b> rule. The <b>REST Attachment API request timeout</b> rule applies to all incoming attachment requests. Any request exceeding the maximum duration set here will be cancelled and the <b>REST and JSON Catch All</b> rule will be used for all REST transactions.<br><br>If the <b>table</b> value is not specified, the action defaults to the <b>incident</b>.<br><br>ServiceNow does not return an error if an invalid field is updated, or if a valid field is updated in an invalid manner (e.g: updating the <i>caller_id</i> dictionary with your dictionary). For the best results, please check the results of the action in the JSON view to verify the changes. Users can provide a valid ticket number in the \'id\' parameter or check the \'is_sys_id\' parameter and provide a valid <b>SYS ID</b> in the \'id\' parameter. Users can get the <b>SYS ID</b> value for any ticket from the results of the <b>List Tickets</b> action run.<br><br>If the <b>short_description</b> action parameter is added as a key in the <b>fields</b> parameter then users can provide new line(\\n), tab(\\t), single quote(\\\'), double quote(\\\\"), alarm or beep(\\a) and backspace(\\b) as escape sequences in the value. Similarly if the <b>description</b> action parameter is added as a key in <b>fields</b> parameter, then new line(\\n, \\r), tab(\\t), single quote(\\\'), double quote(\\\\"), alarm or beep(\\a) and backspace(\\b) can be provided as escape sequences.',
-    summary_type=UpdateTicketSummary,
-)
 def update_ticket(
     params: UpdateTicketParams, soar: SOARClient[UpdateTicketSummary], asset: Asset
 ) -> UpdateTicketOutput:

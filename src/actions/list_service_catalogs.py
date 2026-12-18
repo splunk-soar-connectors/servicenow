@@ -19,7 +19,7 @@ from soar_sdk.params import Param, Params
 from soar_sdk.action_results import ActionOutput, OutputField, PermissiveActionOutput
 from soar_sdk.logging import getLogger
 
-from ..app import app, Asset
+from ..asset import Asset
 from ..consts import SC_CATALOG_ENDPOINT, DEFAULT_MAX_LIMIT
 from ..helpers import validate_positive_integer
 from ..models.reference import UrlMd5ReferenceOutput, UrlReferenceOutput
@@ -81,13 +81,6 @@ class ListServiceCatalogsSummary(ActionOutput):
     service_catalogs_returned: int = OutputField(example_values=[2])
 
 
-@app.action(
-    description="Get a list of catalogs",
-    action_type="investigate",
-    read_only=True,
-    summary_type=ListServiceCatalogsSummary,
-    render_as="table",
-)
 def list_service_catalogs(
     params: ListServiceCatalogsParams,
     soar: SOARClient[ListServiceCatalogsSummary],

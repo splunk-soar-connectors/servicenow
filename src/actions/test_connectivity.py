@@ -20,7 +20,7 @@ from soar_sdk.auth.client import OAuthClientError
 from soar_sdk.exceptions import ActionFailure
 from soar_sdk.logging import getLogger
 
-from ..app import app, Asset
+from ..asset import Asset
 from ..consts import (
     BASIC_AUTH_TYPE,
     TEST_CONNECTIVITY_ENDPOINT,
@@ -32,7 +32,6 @@ from ..servicenow_client import ServiceNowClient
 logger = getLogger()
 
 
-@app.test_connectivity()
 def test_connectivity(soar: SOARClient, asset: Asset) -> None:
     """Test ServiceNow connectivity by querying a single incident."""
     logger.info("Testing connectivity to ServiceNow")
