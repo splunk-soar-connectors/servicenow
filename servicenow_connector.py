@@ -119,22 +119,32 @@ class ServicenowConnector(BaseConnector):
     def _resolve_ticket_sys_id(self, action_result, table, ticket_id, auth, headers):
         params = {"sysparm_query": f"number={ticket_id}"}
         endpoint = SERVICENOW_TABLE_ENDPOINT.format(table)
-        ret_val, response = self._make_rest_call_helper(action_result, endpoint, auth=auth, headers=headers, params=params)
+        ret_val, response = self._make_rest_call_helper(
+            action_result, endpoint, auth=auth, headers=headers, params=params
+        )
         if phantom.is_fail(ret_val):
             return RetVal(action_result.get_status(), None)
 
         result = response.get("result")
         if not isinstance(result, list) or not result:
-            return RetVal(action_result.set_status(phantom.APP_ERROR, SERVICENOW_TICKET_ID_MESSAGE), None)
+            return RetVal(
+                action_result.set_status(phantom.APP_ERROR, SERVICENOW_TICKET_ID_MESSAGE), None
+            )
 
         ticket = result[0]
         if ticket.get("number") != ticket_id:
             return RetVal(
-                action_result.set_status(phantom.APP_ERROR, "ServiceNow returned a different ticket than the requested ticket number"), None
+                action_result.set_status(
+                    phantom.APP_ERROR,
+                    "ServiceNow returned a different ticket than the requested ticket number",
+                ),
+                None,
             )
 
         sys_id = ticket.get("sys_id")
-        if not sys_id or phantom.is_fail(self._validate_path_segment(action_result, SERVICENOW_JSON_SYS_ID, sys_id)):
+        if not sys_id or phantom.is_fail(
+            self._validate_path_segment(action_result, SERVICENOW_JSON_SYS_ID, sys_id)
+        ):
             return RetVal(action_result.get_status(), None)
 
         return RetVal(phantom.APP_SUCCESS, sys_id)
@@ -142,9 +152,15 @@ class ServicenowConnector(BaseConnector):
     @staticmethod
     def _ticket_text_values(value):
         if isinstance(value, dict):
-            return [text for item in value.values() for text in ServicenowConnector._ticket_text_values(item)]
+            return [
+                text
+                for item in value.values()
+                for text in ServicenowConnector._ticket_text_values(item)
+            ]
         if isinstance(value, list):
-            return [text for item in value for text in ServicenowConnector._ticket_text_values(item)]
+            return [
+                text for item in value for text in ServicenowConnector._ticket_text_values(item)
+            ]
         return [value] if isinstance(value, str) else []
 
     @staticmethod
@@ -158,9 +174,13 @@ class ServicenowConnector(BaseConnector):
     @staticmethod
     def _strip_format_controls(value):
         if isinstance(value, str):
-            return "".join(character for character in value if unicodedata.category(character) != "Cf")
+            return "".join(
+                character for character in value if unicodedata.category(character) != "Cf"
+            )
         if isinstance(value, dict):
-            return {key: ServicenowConnector._strip_format_controls(item) for key, item in value.items()}
+            return {
+                key: ServicenowConnector._strip_format_controls(item) for key, item in value.items()
+            }
         if isinstance(value, list):
             return [ServicenowConnector._strip_format_controls(item) for item in value]
         return value
@@ -168,9 +188,9 @@ class ServicenowConnector(BaseConnector):
     def _prepare_oauth_state(self):
         previous_grant_type = self._state.get(SERVICENOW_STATE_OAUTH_GRANT_TYPE)
         previous_client_id = self._state.get(SERVICENOW_STATE_OAUTH_CLIENT_ID)
-        oauth_configuration_changed = (previous_grant_type is not None and previous_grant_type != self._oauth_grant_type) or (
-            previous_client_id is not None and previous_client_id != self._client_id
-        )
+        oauth_configuration_changed = (
+            previous_grant_type is not None and previous_grant_type != self._oauth_grant_type
+        ) or (previous_client_id is not None and previous_client_id != self._client_id)
 
         # Older app versions did not record the grant type. Discard their token state
         # when client credentials is selected so a password-flow refresh token cannot
@@ -210,14 +230,18 @@ class ServicenowConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return self.get_status()
 
-        ret_val, self._max_container = self._validate_integers(self, config.get("max_container", DEFAULT_MAX_RESULTS), "max_container")
+        ret_val, self._max_container = self._validate_integers(
+            self, config.get("max_container", DEFAULT_MAX_RESULTS), "max_container"
+        )
         if phantom.is_fail(ret_val):
             return self.get_status()
 
         if config.get("severity"):
             severity = config.get("severity", "medium").lower()
             if len(severity) > 20:
-                return self.set_status(phantom.APP_ERROR, "Severity length must be less than equal to 20 characters")
+                return self.set_status(
+                    phantom.APP_ERROR, "Severity length must be less than equal to 20 characters"
+                )
 
         self._host = self._base_url[self._base_url.find("//") + 2 :]
         self._headers = {"Accept": "application/json"}
@@ -245,8 +269,12 @@ class ServicenowConnector(BaseConnector):
                 return phantom.APP_ERROR
         if self._use_token:
             self._prepare_oauth_state()
-            self._access_token = self._state.get(SERVICENOW_TOKEN_STRING, {}).get(SERVICENOW_ACCESS_TOKEN_STRING)
-            self._refresh_token = self._state.get(SERVICENOW_TOKEN_STRING, {}).get(SERVICENOW_REFRESH_TOKEN_STRING)
+            self._access_token = self._state.get(SERVICENOW_TOKEN_STRING, {}).get(
+                SERVICENOW_ACCESS_TOKEN_STRING
+            )
+            self._refresh_token = self._state.get(SERVICENOW_TOKEN_STRING, {}).get(
+                SERVICENOW_REFRESH_TOKEN_STRING
+            )
             if self._state.get(SERVICENOW_STATE_IS_ENCRYPTED):
                 try:
                     if self._access_token:
@@ -268,14 +296,18 @@ class ServicenowConnector(BaseConnector):
         if self._use_token:
             try:
                 if self._access_token:
-                    self._state[SERVICENOW_TOKEN_STRING][SERVICENOW_ACCESS_TOKEN_STRING] = self.encrypt_state(self._access_token, "access")
+                    self._state[SERVICENOW_TOKEN_STRING][SERVICENOW_ACCESS_TOKEN_STRING] = (
+                        self.encrypt_state(self._access_token, "access")
+                    )
             except Exception as e:
                 self._dump_error_log(e, SERVICENOW_ENCRYPTION_ERROR)
                 return self.set_status(phantom.APP_ERROR, SERVICENOW_ENCRYPTION_ERROR)
 
             try:
                 if self._refresh_token:
-                    self._state[SERVICENOW_TOKEN_STRING][SERVICENOW_REFRESH_TOKEN_STRING] = self.encrypt_state(self._refresh_token, "refresh")
+                    self._state[SERVICENOW_TOKEN_STRING][SERVICENOW_REFRESH_TOKEN_STRING] = (
+                        self.encrypt_state(self._refresh_token, "refresh")
+                    )
             except Exception as e:
                 self._dump_error_log(e, SERVICENOW_ENCRYPTION_ERROR)
                 return self.set_status(phantom.APP_ERROR, SERVICENOW_ENCRYPTION_ERROR)
@@ -295,20 +327,30 @@ class ServicenowConnector(BaseConnector):
         if parameter is not None:
             try:
                 if not float(parameter).is_integer():
-                    return action_result.set_status(phantom.APP_ERROR, SERVICENOW_VALIDATE_INTEGER_MESSAGE.format(param=key)), None
+                    return action_result.set_status(
+                        phantom.APP_ERROR, SERVICENOW_VALIDATE_INTEGER_MESSAGE.format(param=key)
+                    ), None
 
                 parameter = int(parameter)
             except Exception:
-                return action_result.set_status(phantom.APP_ERROR, SERVICENOW_VALIDATE_INTEGER_MESSAGE.format(param=key)), None
+                return action_result.set_status(
+                    phantom.APP_ERROR, SERVICENOW_VALIDATE_INTEGER_MESSAGE.format(param=key)
+                ), None
 
             if parameter < 0:
                 return (
-                    action_result.set_status(phantom.APP_ERROR, f"Please provide a valid non-negative integer value in the {key} parameter"),
+                    action_result.set_status(
+                        phantom.APP_ERROR,
+                        f"Please provide a valid non-negative integer value in the {key} parameter",
+                    ),
                     None,
                 )
             if not allow_zero and parameter == 0:
                 return (
-                    action_result.set_status(phantom.APP_ERROR, f"Please provide a positive integer value in the {key} parameter"),
+                    action_result.set_status(
+                        phantom.APP_ERROR,
+                        f"Please provide a positive integer value in the {key} parameter",
+                    ),
                     None,
                 )
 
@@ -387,7 +429,12 @@ class ServicenowConnector(BaseConnector):
             if 200 <= response.status_code < 205:
                 return RetVal(phantom.APP_SUCCESS, {})
             else:
-                return RetVal(action_result.set_status(phantom.APP_ERROR, "Empty response and no information in the header"), None)
+                return RetVal(
+                    action_result.set_status(
+                        phantom.APP_ERROR, "Empty response and no information in the header"
+                    ),
+                    None,
+                )
 
         location_name = f"{self._base_url}{self._api_uri}/table"
         if location.startswith(location_name):
@@ -397,11 +444,18 @@ class ServicenowConnector(BaseConnector):
                 resp_json = {"result": {"sys_id": sys_id}}
             except Exception as e:
                 self._dump_error_log(e, "Unable to process empty response for 'table'")
-                return RetVal(action_result.set_status(phantom.APP_ERROR, "Unable to process empty response for 'table'"), None)
+                return RetVal(
+                    action_result.set_status(
+                        phantom.APP_ERROR, "Unable to process empty response for 'table'"
+                    ),
+                    None,
+                )
 
             return RetVal(phantom.APP_SUCCESS, resp_json)
 
-        return RetVal(action_result.set_status(phantom.APP_ERROR, "Unable to process empty response"), None)
+        return RetVal(
+            action_result.set_status(phantom.APP_ERROR, "Unable to process empty response"), None
+        )
 
     def _process_html_response(self, response, action_result):
         # An html response, is bound to be an error
@@ -431,7 +485,12 @@ class ServicenowConnector(BaseConnector):
             resp_json = r.json()
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            return RetVal(action_result.set_status(phantom.APP_ERROR, f"Unable to parse response as JSON. {error_message}"), None)
+            return RetVal(
+                action_result.set_status(
+                    phantom.APP_ERROR, f"Unable to parse response as JSON. {error_message}"
+                ),
+                None,
+            )
 
         # What's with the special case 201?
         if 200 <= r.status_code < 205:
@@ -444,7 +503,10 @@ class ServicenowConnector(BaseConnector):
         if r.status_code != requests.codes.ok:  # pylint: disable=E1101
             error_details = self._get_error_details(resp_json)
             return RetVal(
-                action_result.set_status(phantom.APP_ERROR, SERVICENOW_ERROR_FROM_SERVER.format(status=r.status_code, **error_details)),
+                action_result.set_status(
+                    phantom.APP_ERROR,
+                    SERVICENOW_ERROR_FROM_SERVER.format(status=r.status_code, **error_details),
+                ),
                 resp_json,
             )
 
@@ -481,7 +543,9 @@ class ServicenowConnector(BaseConnector):
 
         return RetVal(action_result.set_status(phantom.APP_ERROR, message), None)
 
-    def _upload_file(self, action_result, endpoint, headers=None, params=None, data=None, auth=None):
+    def _upload_file(
+        self, action_result, endpoint, headers=None, params=None, data=None, auth=None
+    ):
         if headers is None:
             headers = {}
         # Create the headers
@@ -501,7 +565,11 @@ class ServicenowConnector(BaseConnector):
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
             return RetVal(
-                action_result.set_status(phantom.APP_ERROR, SERVICENOW_ERROR_SERVER_CONNECTION.format(error_message=error_message)), resp_json
+                action_result.set_status(
+                    phantom.APP_ERROR,
+                    SERVICENOW_ERROR_SERVER_CONNECTION.format(error_message=error_message),
+                ),
+                resp_json,
             )
 
         return self._process_response(r, action_result)
@@ -516,13 +584,18 @@ class ServicenowConnector(BaseConnector):
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
             return (
-                action_result.set_status(phantom.APP_ERROR, SERVICENOW_ERROR_SERVER_CONNECTION.format(error_message=error_message)),
+                action_result.set_status(
+                    phantom.APP_ERROR,
+                    SERVICENOW_ERROR_SERVER_CONNECTION.format(error_message=error_message),
+                ),
                 resp_json,
             )
 
         return self._process_response(r, action_result)
 
-    def _make_rest_call(self, action_result, endpoint, headers=None, params=None, data=None, auth=None, method="get"):
+    def _make_rest_call(
+        self, action_result, endpoint, headers=None, params=None, data=None, auth=None, method="get"
+    ):
         if headers is None:
             headers = {}
         # Create the headers
@@ -535,7 +608,9 @@ class ServicenowConnector(BaseConnector):
         request_func = getattr(requests, method)
 
         if not request_func:
-            action_result.set_status(phantom.APP_ERROR, SERVICENOW_ERROR_API_UNSUPPORTED_METHOD, method=method)
+            action_result.set_status(
+                phantom.APP_ERROR, SERVICENOW_ERROR_API_UNSUPPORTED_METHOD, method=method
+            )
 
         try:
             r = request_func(
@@ -549,46 +624,83 @@ class ServicenowConnector(BaseConnector):
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
             return (
-                action_result.set_status(phantom.APP_ERROR, SERVICENOW_ERROR_SERVER_CONNECTION.format(error_message=error_message)),
+                action_result.set_status(
+                    phantom.APP_ERROR,
+                    SERVICENOW_ERROR_SERVER_CONNECTION.format(error_message=error_message),
+                ),
                 resp_json,
             )
 
         self._response_headers = r.headers
         return self._process_response(r, action_result)
 
-    def _make_rest_call_helper(self, action_result, endpoint, params={}, data={}, headers={}, method="get", auth=None):
+    def _make_rest_call_helper(
+        self, action_result, endpoint, params={}, data={}, headers={}, method="get", auth=None
+    ):
         try:
-            return self._make_rest_call(action_result, endpoint, params=params, data=data, headers=headers, method=method, auth=auth)
+            return self._make_rest_call(
+                action_result,
+                endpoint,
+                params=params,
+                data=data,
+                headers=headers,
+                method=method,
+                auth=auth,
+            )
         except UnauthorizedOAuthTokenException:
             # We should only be here if we didn't generate a new token, and if the old token wasn't valid
             # (Hopefully) this should only happen rarely
             self.debug_print("UnauthorizedOAuthTokenException")
             if self._try_oauth:
                 self._try_oauth = False
-                ret_val, auth, refreshed_headers = self._get_authorization_credentials(action_result, force_new=True)
+                ret_val, auth, refreshed_headers = self._get_authorization_credentials(
+                    action_result, force_new=True
+                )
                 if phantom.is_fail(ret_val):
                     return RetVal(phantom.APP_ERROR, None)
                 headers = dict(headers)
                 headers.update(refreshed_headers)
-                return self._make_rest_call_helper(action_result, endpoint, params=params, data=data, headers=headers, method=method, auth=auth)
-            return RetVal(action_result.set_status(phantom.APP_ERROR, "Unable to authorize with OAuth token"), None)
+                return self._make_rest_call_helper(
+                    action_result,
+                    endpoint,
+                    params=params,
+                    data=data,
+                    headers=headers,
+                    method=method,
+                    auth=auth,
+                )
+            return RetVal(
+                action_result.set_status(phantom.APP_ERROR, "Unable to authorize with OAuth token"),
+                None,
+            )
 
-    def _upload_file_helper(self, action_result, endpoint, params={}, data={}, headers={}, auth=None):
+    def _upload_file_helper(
+        self, action_result, endpoint, params={}, data={}, headers={}, auth=None
+    ):
         try:
-            return self._upload_file(action_result, endpoint, params=params, data=data, headers=headers, auth=auth)
+            return self._upload_file(
+                action_result, endpoint, params=params, data=data, headers=headers, auth=auth
+            )
         except UnauthorizedOAuthTokenException:
             # We should only be here if we didn't generate a new token, and if the old token wasn't valid
             # (Hopefully) this should only happen rarely
             self.debug_print("UnauthorizedOAuthTokenException")
             if self._try_oauth:
                 self._try_oauth = False
-                ret_val, auth, refreshed_headers = self._get_authorization_credentials(action_result, force_new=True)
+                ret_val, auth, refreshed_headers = self._get_authorization_credentials(
+                    action_result, force_new=True
+                )
                 if phantom.is_fail(ret_val):
                     return RetVal(phantom.APP_ERROR, None)
                 headers = dict(headers)
                 headers.update(refreshed_headers)
-                return self._upload_file_helper(action_result, endpoint, params=params, data=data, headers=headers, auth=auth)
-            return RetVal(action_result.set_status(phantom.APP_ERROR, "Unable to authorize with OAuth token"), None)
+                return self._upload_file_helper(
+                    action_result, endpoint, params=params, data=data, headers=headers, auth=auth
+                )
+            return RetVal(
+                action_result.set_status(phantom.APP_ERROR, "Unable to authorize with OAuth token"),
+                None,
+            )
 
     def _get_new_oauth_token(self, action_result, first_try=True):
         """Generate an OAuth token using the configured grant type."""
@@ -609,7 +721,12 @@ class ServicenowConnector(BaseConnector):
                 params["password"] = config[SERVICENOW_JSON_PASSWORD]
                 params["grant_type"] = SERVICENOW_OAUTH_GRANT_TYPE_PASSWORD
             else:
-                return RetVal(action_result.set_status(phantom.APP_ERROR, SERVICENOW_ERROR_BASIC_AUTH_NOT_GIVEN_FIRST_TIME), None)
+                return RetVal(
+                    action_result.set_status(
+                        phantom.APP_ERROR, SERVICENOW_ERROR_BASIC_AUTH_NOT_GIVEN_FIRST_TIME
+                    ),
+                    None,
+                )
 
         ret_val, response_json = self._make_rest_call_oauth(action_result, data=params)
 
@@ -617,7 +734,10 @@ class ServicenowConnector(BaseConnector):
             self.debug_print("Unable to generate new key with refresh token")
             if "first_run" in self._state:
                 if "last_time" in self._state:
-                    self._state = {"first_run": self._state.get("first_run"), "last_time": self._state.get("last_time")}
+                    self._state = {
+                        "first_run": self._state.get("first_run"),
+                        "last_time": self._state.get("last_time"),
+                    }
                 else:
                     self._state = {"first_run": self._state.get("first_run")}
             else:
@@ -630,18 +750,35 @@ class ServicenowConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             error_message = action_result.get_message()
             self._access_token, self._refresh_token = None, None
-            return RetVal(action_result.set_status(phantom.APP_ERROR, f"Error in token request. Error: {error_message}"), None)
+            return RetVal(
+                action_result.set_status(
+                    phantom.APP_ERROR, f"Error in token request. Error: {error_message}"
+                ),
+                None,
+            )
 
         if not isinstance(response_json, dict):
             self._access_token, self._refresh_token = None, None
-            return RetVal(action_result.set_status(phantom.APP_ERROR, "Token endpoint returned a non-object JSON response"), None)
+            return RetVal(
+                action_result.set_status(
+                    phantom.APP_ERROR, "Token endpoint returned a non-object JSON response"
+                ),
+                None,
+            )
 
         self._access_token = response_json.get(SERVICENOW_ACCESS_TOKEN_STRING)
         self._refresh_token = response_json.get(SERVICENOW_REFRESH_TOKEN_STRING)
-        refresh_token_required = params["grant_type"] != SERVICENOW_OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS
+        refresh_token_required = (
+            params["grant_type"] != SERVICENOW_OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS
+        )
         if not self._access_token or (refresh_token_required and not self._refresh_token):
             self._access_token, self._refresh_token = None, None
-            return RetVal(action_result.set_status(phantom.APP_ERROR, "Token endpoint response is missing required tokens"), None)
+            return RetVal(
+                action_result.set_status(
+                    phantom.APP_ERROR, "Token endpoint response is missing required tokens"
+                ),
+                None,
+            )
 
         self._state["oauth_token"] = response_json
         self._state["retrieval_time"] = datetime.now().strftime(DT_STR_FORMAT)
@@ -651,19 +788,29 @@ class ServicenowConnector(BaseConnector):
         except Exception as e:
             if "first_run" in self._state:
                 if "last_time" in self._state:
-                    self._state = {"first_run": self._state.get("first_run"), "last_time": self._state.get("last_time")}
+                    self._state = {
+                        "first_run": self._state.get("first_run"),
+                        "last_time": self._state.get("last_time"),
+                    }
                 else:
                     self._state = {"first_run": self._state.get("first_run")}
             else:
                 self._state = {}
             error_message = self._get_error_message_from_exception(e)
-            return RetVal(action_result.set_status(phantom.APP_ERROR, f"Unable to parse access token. {error_message}"), None)
+            return RetVal(
+                action_result.set_status(
+                    phantom.APP_ERROR, f"Unable to parse access token. {error_message}"
+                ),
+                None,
+            )
 
     def _get_oauth_token(self, action_result, force_new=False):
         if self._state.get("oauth_token") and not force_new:
             expires_in = self._state.get("oauth_token", {}).get("expires_in", 0)
             try:
-                diff = (datetime.now() - datetime.strptime(self._state["retrieval_time"], DT_STR_FORMAT)).total_seconds()
+                diff = (
+                    datetime.now() - datetime.strptime(self._state["retrieval_time"], DT_STR_FORMAT)
+                ).total_seconds()
                 self.debug_print(diff)
                 if diff < expires_in:
                     self.debug_print("Using old OAuth Token")
@@ -690,9 +837,13 @@ class ServicenowConnector(BaseConnector):
             self.save_progress("Connecting with HTTP Basic Auth")
             config = self.get_config()
             if config.get(SERVICENOW_JSON_USERNAME) and config.get(SERVICENOW_JSON_PASSWORD):
-                auth = requests.auth.HTTPBasicAuth(config[SERVICENOW_JSON_USERNAME], config[SERVICENOW_JSON_PASSWORD])
+                auth = requests.auth.HTTPBasicAuth(
+                    config[SERVICENOW_JSON_USERNAME], config[SERVICENOW_JSON_PASSWORD]
+                )
             else:
-                action_result.set_status(phantom.APP_ERROR, "Unable to get authorization credentials")
+                action_result.set_status(
+                    phantom.APP_ERROR, "Unable to get authorization credentials"
+                )
                 return action_result.get_status(), None, {}
             headers = {}
 
@@ -708,13 +859,17 @@ class ServicenowConnector(BaseConnector):
         try:
             r = requests.get(request_str, verify=False)  # nosemgrep
         except Exception as e:
-            self.error_print(f"Error making local rest call: {self._get_error_message_from_exception(e)}")
+            self.error_print(
+                f"Error making local rest call: {self._get_error_message_from_exception(e)}"
+            )
             return 0, None, None, None
 
         try:
             resp_json = r.json()
         except Exception as e:
-            self.error_print(f"Exception caught parsing JSON: {self._get_error_message_from_exception(e)}")
+            self.error_print(
+                f"Exception caught parsing JSON: {self._get_error_message_from_exception(e)}"
+            )
             return 0, None, None, None
 
         if resp_json.get("failed"):
@@ -725,12 +880,21 @@ class ServicenowConnector(BaseConnector):
 
         if count > 0:
             if count > 1:
-                self.debug_print(f"More than one container exists with SDI {sdi}. Going with oldest.")
+                self.debug_print(
+                    f"More than one container exists with SDI {sdi}. Going with oldest."
+                )
             response_data = resp_json["data"][0]
             if str(response_data.get("asset")) != str(self.get_asset_id()):
-                self.debug_print(f"Ignoring matching container from asset {response_data.get('asset')}")
+                self.debug_print(
+                    f"Ignoring matching container from asset {response_data.get('asset')}"
+                )
                 return 0, None, None, None
-            return response_data["id"], response_data["label"], response_data["name"], response_data["description"]
+            return (
+                response_data["id"],
+                response_data["label"],
+                response_data["name"],
+                response_data["description"],
+            )
         elif count < 0:
             self.debug_print("Something went wrong getting container count")
             self.debug_print(resp_json)
@@ -749,7 +913,11 @@ class ServicenowConnector(BaseConnector):
         self.save_progress(SERVICENOW_MESSAGE_GET_INCIDENT_TEST)
 
         ret_val, _response = self._make_rest_call_helper(
-            action_result, SERVICENOW_TEST_CONNECTIVITY_ENDPOINT, params=request_params, headers=headers, auth=auth
+            action_result,
+            SERVICENOW_TEST_CONNECTIVITY_ENDPOINT,
+            params=request_params,
+            headers=headers,
+            auth=auth,
         )
 
         if phantom.is_fail(ret_val):
@@ -769,7 +937,9 @@ class ServicenowConnector(BaseConnector):
         action_result = self.add_action_result(ActionResult(dict(param)))
 
         table = param.get(SERVICENOW_JSON_TABLE, SERVICENOW_DEFAULT_TABLE)
-        if phantom.is_fail(self._validate_path_segment(action_result, SERVICENOW_JSON_TABLE, table)):
+        if phantom.is_fail(
+            self._validate_path_segment(action_result, SERVICENOW_JSON_TABLE, table)
+        ):
             return action_result.get_status()
 
         ret_val, auth, headers = self._get_authorization_credentials(action_result)
@@ -796,17 +966,31 @@ class ServicenowConnector(BaseConnector):
             data.update({"short_description": short_desc})
 
         if desc:
-            data.update({"description": f"{desc}\n\n{SERVICENOW_TICKET_FOOTNOTE}{self.get_container_id()}"})
+            data.update(
+                {"description": f"{desc}\n\n{SERVICENOW_TICKET_FOOTNOTE}{self.get_container_id()}"}
+            )
         elif "description" in fields:
             field_description = fields.get(SERVICENOW_JSON_DESCRIPTION, "")
-            data.update({"description": f"{field_description}\n\n{SERVICENOW_TICKET_FOOTNOTE}{self.get_container_id()}"})
+            data.update(
+                {
+                    "description": f"{field_description}\n\n{SERVICENOW_TICKET_FOOTNOTE}{self.get_container_id()}"
+                }
+            )
         else:
-            data.update({"description": "{}\n\n{}{}".format("", SERVICENOW_TICKET_FOOTNOTE, self.get_container_id())})
+            data.update(
+                {
+                    "description": "{}\n\n{}{}".format(
+                        "", SERVICENOW_TICKET_FOOTNOTE, self.get_container_id()
+                    )
+                }
+            )
 
         ret_val, auth, headers = self._get_authorization_credentials(action_result)
         if phantom.is_fail(ret_val):
             return action_result.set_status(phantom.APP_ERROR, SERVICENOW_AUTH_ERROR_MESSAGE)
-        ret_val, response = self._make_rest_call_helper(action_result, endpoint, data=data, auth=auth, headers=headers, method="post")
+        ret_val, response = self._make_rest_call_helper(
+            action_result, endpoint, data=data, auth=auth, headers=headers, method="post"
+        )
 
         if phantom.is_fail(ret_val):
             self.debug_print(action_result.get_message())
@@ -821,11 +1005,15 @@ class ServicenowConnector(BaseConnector):
 
         vault_ids = param.get(SERVICENOW_JSON_VAULT_ID)
         if vault_ids:
-            ret_val_attachment, attachments_added = self._handle_multiple_attachements(action_result, table, created_ticket_id, vault_ids)
+            ret_val_attachment, attachments_added = self._handle_multiple_attachements(
+                action_result, table, created_ticket_id, vault_ids
+            )
             if phantom.is_fail(ret_val_attachment):
                 # Add a message indicating ticket creation succeeded but attachment upload failed
                 action_result.add_data(res)
-                action_result.append_to_message("Successfully created the ticket, but failed to add attachment(s)")
+                action_result.append_to_message(
+                    "Successfully created the ticket, but failed to add attachment(s)"
+                )
                 return action_result.get_status()
             res["attachment_details"] = attachments_added
 
@@ -877,7 +1065,10 @@ class ServicenowConnector(BaseConnector):
                 )
 
         if not isinstance(fields, dict):
-            return RetVal(action_result.set_status(phantom.APP_ERROR, SERVICENOW_ERROR_FIELDS_JSON_PARSE), None)
+            return RetVal(
+                action_result.set_status(phantom.APP_ERROR, SERVICENOW_ERROR_FIELDS_JSON_PARSE),
+                None,
+            )
 
         return RetVal(phantom.APP_SUCCESS, fields)
 
@@ -894,7 +1085,9 @@ class ServicenowConnector(BaseConnector):
             _success, _message, file_info = phrules.vault_info(vault_id=vault_id)
             file_info = next(iter(file_info))
         except IndexError:
-            return action_result.set_status(phantom.APP_ERROR, "Vault file could not be found with supplied Vault ID"), None
+            return action_result.set_status(
+                phantom.APP_ERROR, "Vault file could not be found with supplied Vault ID"
+            ), None
         except Exception:
             return action_result.set_status(phantom.APP_ERROR, "Vault ID not valid"), None
 
@@ -909,21 +1102,28 @@ class ServicenowConnector(BaseConnector):
             data = open(filepath, "rb").read()
         except Exception as e:
             self._dump_error_log(e, "Error reading the file")
-            return (action_result.set_status(phantom.APP_ERROR, "Failed to read file from Vault"), None)
+            return (
+                action_result.set_status(phantom.APP_ERROR, "Failed to read file from Vault"),
+                None,
+            )
 
         # Was not detonated before
         self.save_progress("Uploading the file")
 
         params = {"table_name": table, "table_sys_id": ticket_id, "file_name": filename}
 
-        ret_val, response = self._upload_file_helper(action_result, "/attachment/file", headers=headers, params=params, data=data, auth=auth)
+        ret_val, response = self._upload_file_helper(
+            action_result, "/attachment/file", headers=headers, params=params, data=data, auth=auth
+        )
 
         if phantom.is_fail(ret_val):
             return (action_result.get_status(), response)
 
         return (phantom.APP_SUCCESS, response)
 
-    def _handle_multiple_attachements(self, action_result, table, ticket_id, vault_ids) -> tuple[bool, list[dict[str, Any]]]:
+    def _handle_multiple_attachements(
+        self, action_result, table, ticket_id, vault_ids
+    ) -> tuple[bool, list[dict[str, Any]]]:
         attachment_count = 0
         vault_error = {}
         vault_ids = self.csv_to_list(vault_ids)
@@ -933,7 +1133,9 @@ class ServicenowConnector(BaseConnector):
                 self.save_progress(f"Attaching file to the ticket with vault id {vault_id}")
 
                 try:
-                    ret_val, response = self._add_attachment(action_result, table, ticket_id, vault_id)
+                    ret_val, response = self._add_attachment(
+                        action_result, table, ticket_id, vault_id
+                    )
                     responses.append(response.get("result", {}))
 
                 except Exception as e:
@@ -972,9 +1174,13 @@ class ServicenowConnector(BaseConnector):
         except Exception:
             return action_result.set_status(phantom.APP_ERROR, SERVICENOW_INVALID_PARAMETER_MESSAGE)
 
-        if phantom.is_fail(self._validate_path_segment(action_result, SERVICENOW_JSON_TABLE, table)):
+        if phantom.is_fail(
+            self._validate_path_segment(action_result, SERVICENOW_JSON_TABLE, table)
+        ):
             return action_result.get_status()
-        if phantom.is_fail(self._validate_path_segment(action_result, SERVICENOW_JSON_TICKET_ID, ticket_id)):
+        if phantom.is_fail(
+            self._validate_path_segment(action_result, SERVICENOW_JSON_TICKET_ID, ticket_id)
+        ):
             return action_result.get_status()
 
         ret_val, auth, headers = self._get_authorization_credentials(action_result)
@@ -982,7 +1188,9 @@ class ServicenowConnector(BaseConnector):
             return action_result.set_status(phantom.APP_ERROR, SERVICENOW_AUTH_ERROR_MESSAGE)
 
         if not is_sys_id:
-            ret_val, ticket_id = self._resolve_ticket_sys_id(action_result, table, ticket_id, auth, headers)
+            ret_val, ticket_id = self._resolve_ticket_sys_id(
+                action_result, table, ticket_id, auth, headers
+            )
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
 
@@ -995,30 +1203,40 @@ class ServicenowConnector(BaseConnector):
 
         vault_ids = param.get(SERVICENOW_JSON_VAULT_ID)
         if not fields and not vault_ids:
-            return action_result.set_status(phantom.APP_ERROR, "Please specify at-least one of fields or vault_id parameter")
+            return action_result.set_status(
+                phantom.APP_ERROR, "Please specify at-least one of fields or vault_id parameter"
+            )
 
         res = {}
         if fields:
             self.save_progress("Updating ticket with the provided fields")
-            ret_val, response = self._make_rest_call_helper(action_result, endpoint, data=fields, auth=auth, headers=headers, method="put")
+            ret_val, response = self._make_rest_call_helper(
+                action_result, endpoint, data=fields, auth=auth, headers=headers, method="put"
+            )
 
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
 
             if not response.get("result"):
-                return action_result.set_status(phantom.APP_ERROR, "No ticket updated; ServiceNow returned an empty result")
+                return action_result.set_status(
+                    phantom.APP_ERROR, "No ticket updated; ServiceNow returned an empty result"
+                )
 
             action_result.update_summary({"fields_updated": True})
             res.update(response.get("result", {}))
 
         if vault_ids:
-            ret_val_attachment, attachments_added = self._handle_multiple_attachements(action_result, table, ticket_id, vault_ids)
+            ret_val_attachment, attachments_added = self._handle_multiple_attachements(
+                action_result, table, ticket_id, vault_ids
+            )
 
             if phantom.is_fail(ret_val_attachment):
                 if fields:
                     # Add a message indicating ticket was updated with other fields but attachment upload failed
                     action_result.add_data(res)
-                    action_result.append_to_message("Successfully updated the ticket, but failed to add attachment(s)")
+                    action_result.append_to_message(
+                        "Successfully updated the ticket, but failed to add attachment(s)"
+                    )
                 return action_result.get_status()
             res["attachment_details"] = attachments_added
         action_result.add_data(res)
@@ -1031,13 +1249,17 @@ class ServicenowConnector(BaseConnector):
             return action_result.set_status(phantom.APP_ERROR, SERVICENOW_AUTH_ERROR_MESSAGE)
 
         if not is_sys_id:
-            ret_val, sys_id = self._resolve_ticket_sys_id(action_result, table, sys_id, auth, headers)
+            ret_val, sys_id = self._resolve_ticket_sys_id(
+                action_result, table, sys_id, auth, headers
+            )
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
 
         endpoint = SERVICENOW_TICKET_ENDPOINT.format(table, sys_id)
 
-        ret_val, response = self._make_rest_call_helper(action_result, endpoint, auth=auth, headers=headers)
+        ret_val, response = self._make_rest_call_helper(
+            action_result, endpoint, auth=auth, headers=headers
+        )
 
         if phantom.is_fail(ret_val):
             self.debug_print(action_result.get_message())
@@ -1053,7 +1275,9 @@ class ServicenowConnector(BaseConnector):
         params = {"sysparm_query": f"table_sys_id={ticket_sys_id}"}
 
         # get the attachment details
-        ret_val, attach_resp = self._make_rest_call_helper(action_result, "/attachment", auth=auth, headers=headers, params=params)
+        ret_val, attach_resp = self._make_rest_call_helper(
+            action_result, "/attachment", auth=auth, headers=headers, params=params
+        )
 
         # is some versions of servicenow fail the attachment query if not present
         # some pass it with no data if not present, so only add data if present and valid
@@ -1068,7 +1292,11 @@ class ServicenowConnector(BaseConnector):
         params["element_id"] = sys_id
         params["sysparm_query"] = "element=comments^ORelement=work_notes"
         ret_val, response = self._make_rest_call_helper(
-            action_result, SERVICENOW_SYS_JOURNAL_FIELD_ENDPOINT, auth=auth, headers=headers, params=params
+            action_result,
+            SERVICENOW_SYS_JOURNAL_FIELD_ENDPOINT,
+            auth=auth,
+            headers=headers,
+            params=params,
         )
 
         if phantom.is_fail(ret_val):
@@ -1104,18 +1332,26 @@ class ServicenowConnector(BaseConnector):
         except Exception:
             return action_result.set_status(phantom.APP_ERROR, SERVICENOW_INVALID_PARAMETER_MESSAGE)
 
-        if phantom.is_fail(self._validate_path_segment(action_result, SERVICENOW_JSON_TABLE, table_name)):
+        if phantom.is_fail(
+            self._validate_path_segment(action_result, SERVICENOW_JSON_TABLE, table_name)
+        ):
             return action_result.get_status()
-        if phantom.is_fail(self._validate_path_segment(action_result, SERVICENOW_JSON_TICKET_ID, ticket_id)):
+        if phantom.is_fail(
+            self._validate_path_segment(action_result, SERVICENOW_JSON_TICKET_ID, ticket_id)
+        ):
             return action_result.get_status()
 
-        ret_val = self._get_ticket_details(action_result, table_name, ticket_id, is_sys_id=is_sys_id)
+        ret_val = self._get_ticket_details(
+            action_result, table_name, ticket_id, is_sys_id=is_sys_id
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
         try:
-            action_result.update_summary({SERVICENOW_JSON_GOT_TICKET_ID: action_result.get_data()[0]["sys_id"]})
+            action_result.update_summary(
+                {SERVICENOW_JSON_GOT_TICKET_ID: action_result.get_data()[0]["sys_id"]}
+            )
         except Exception:
             pass
 
@@ -1137,7 +1373,9 @@ class ServicenowConnector(BaseConnector):
         page_count = 0
 
         while True:
-            ret_val, items = self._make_rest_call_helper(action_result, endpoint, auth=auth, headers=headers, params=payload)
+            ret_val, items = self._make_rest_call_helper(
+                action_result, endpoint, auth=auth, headers=headers, params=payload
+            )
 
             if phantom.is_fail(ret_val):
                 return None
@@ -1170,7 +1408,9 @@ class ServicenowConnector(BaseConnector):
                 return items_list
 
             payload["sysparm_offset"] += payload["sysparm_limit"]
-            payload["sysparm_limit"] = min(total_item_count - payload["sysparm_offset"], SERVICENOW_DEFAULT_LIMIT)
+            payload["sysparm_limit"] = min(
+                total_item_count - payload["sysparm_offset"], SERVICENOW_DEFAULT_LIMIT
+            )
 
     def _describe_service_catalog(self, param):
         action_result = self.add_action_result(ActionResult(dict(param)))
@@ -1185,14 +1425,20 @@ class ServicenowConnector(BaseConnector):
         request_params["sysparm_query"] = f"sys_id={catalog_sys_id}"
 
         ret_val, response = self._make_rest_call_helper(
-            action_result, SERVICENOW_SC_CATALOG_ENDPOINT, auth=auth, headers=headers, params=request_params
+            action_result,
+            SERVICENOW_SC_CATALOG_ENDPOINT,
+            auth=auth,
+            headers=headers,
+            params=request_params,
         )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
         if not response.get("result"):
-            return action_result.set_status(phantom.APP_ERROR, "Please enter a valid value for 'catalog_sys_id' parameter")
+            return action_result.set_status(
+                phantom.APP_ERROR, "Please enter a valid value for 'catalog_sys_id' parameter"
+            )
 
         final_data = dict()
         final_data.update(response.get("result")[0])
@@ -1201,7 +1447,11 @@ class ServicenowConnector(BaseConnector):
         request_params["sysparm_query"] = f"sc_catalog={catalog_sys_id}"
 
         ret_val, response = self._make_rest_call_helper(
-            action_result, SERVICENOW_SC_CATEGORY_ENDPOINT, auth=auth, headers=headers, params=request_params
+            action_result,
+            SERVICENOW_SC_CATEGORY_ENDPOINT,
+            auth=auth,
+            headers=headers,
+            params=request_params,
         )
 
         if phantom.is_fail(ret_val):
@@ -1238,13 +1488,18 @@ class ServicenowConnector(BaseConnector):
 
         endpoint = SERVICENOW_CATALOG_ITEMS_ENDPOINT.format(sys_id)
 
-        ret_val, response = self._make_rest_call_helper(action_result, endpoint, auth=auth, headers=headers)
+        ret_val, response = self._make_rest_call_helper(
+            action_result, endpoint, auth=auth, headers=headers
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
         if not response.get("result"):
-            return action_result.set_status(phantom.APP_ERROR, f"No data found for the requested item having System ID: {sys_id}")
+            return action_result.set_status(
+                phantom.APP_ERROR,
+                f"No data found for the requested item having System ID: {sys_id}",
+            )
 
         action_result.add_data(response.get("result", {}))
 
@@ -1255,7 +1510,9 @@ class ServicenowConnector(BaseConnector):
         self.save_progress(SERVICENOW_USING_BASE_URL, base_url=self._base_url)
 
         ret_val, limit = self._validate_integers(
-            action_result, param.get(SERVICENOW_JSON_MAX_RESULTS, SERVICENOW_DEFAULT_MAX_LIMIT), SERVICENOW_JSON_MAX_RESULTS
+            action_result,
+            param.get(SERVICENOW_JSON_MAX_RESULTS, SERVICENOW_DEFAULT_MAX_LIMIT),
+            SERVICENOW_JSON_MAX_RESULTS,
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status(), None
@@ -1285,7 +1542,9 @@ class ServicenowConnector(BaseConnector):
             search_query = "^".join(query)
             payload["sysparm_query"] = search_query
 
-        services = self._paginator(SERVICENOW_SC_CAT_ITEMS_ENDPOINT, action_result, payload=payload, limit=limit)
+        services = self._paginator(
+            SERVICENOW_SC_CAT_ITEMS_ENDPOINT, action_result, payload=payload, limit=limit
+        )
 
         if services is None:
             return action_result.get_status(), None
@@ -1301,8 +1560,14 @@ class ServicenowConnector(BaseConnector):
             return action_result.get_status()
 
         if not processed_services:
-            if param.get("catalog_sys_id") or param.get("category_sys_id") or param.get("search_text"):
-                return action_result.set_status(phantom.APP_ERROR, "No data found for the given input parameters")
+            if (
+                param.get("catalog_sys_id")
+                or param.get("category_sys_id")
+                or param.get("search_text")
+            ):
+                return action_result.set_status(
+                    phantom.APP_ERROR, "No data found for the given input parameters"
+                )
 
             return action_result.set_status(phantom.APP_ERROR, "No data found")
 
@@ -1323,12 +1588,16 @@ class ServicenowConnector(BaseConnector):
         action_result = self.add_action_result(ActionResult(dict(param)))
 
         ret_val, limit = self._validate_integers(
-            action_result, param.get(SERVICENOW_JSON_MAX_RESULTS, SERVICENOW_DEFAULT_MAX_LIMIT), SERVICENOW_JSON_MAX_RESULTS
+            action_result,
+            param.get(SERVICENOW_JSON_MAX_RESULTS, SERVICENOW_DEFAULT_MAX_LIMIT),
+            SERVICENOW_JSON_MAX_RESULTS,
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        service_categories = self._paginator(SERVICENOW_SC_CATEGORY_ENDPOINT, action_result, limit=limit)
+        service_categories = self._paginator(
+            SERVICENOW_SC_CATEGORY_ENDPOINT, action_result, limit=limit
+        )
 
         if service_categories is None:
             return action_result.get_status()
@@ -1346,12 +1615,16 @@ class ServicenowConnector(BaseConnector):
         action_result = self.add_action_result(ActionResult(dict(param)))
 
         ret_val, limit = self._validate_integers(
-            action_result, param.get(SERVICENOW_JSON_MAX_RESULTS, SERVICENOW_DEFAULT_MAX_LIMIT), SERVICENOW_JSON_MAX_RESULTS
+            action_result,
+            param.get(SERVICENOW_JSON_MAX_RESULTS, SERVICENOW_DEFAULT_MAX_LIMIT),
+            SERVICENOW_JSON_MAX_RESULTS,
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        service_catalogs = self._paginator(SERVICENOW_SC_CATALOG_ENDPOINT, action_result, limit=limit)
+        service_catalogs = self._paginator(
+            SERVICENOW_SC_CATALOG_ENDPOINT, action_result, limit=limit
+        )
 
         if service_catalogs is None:
             return action_result.get_status()
@@ -1375,9 +1648,13 @@ class ServicenowConnector(BaseConnector):
         except Exception:
             return action_result.set_status(phantom.APP_ERROR, SERVICENOW_INVALID_PARAMETER_MESSAGE)
 
-        if phantom.is_fail(self._validate_path_segment(action_result, SERVICENOW_JSON_TABLE, table_name)):
+        if phantom.is_fail(
+            self._validate_path_segment(action_result, SERVICENOW_JSON_TABLE, table_name)
+        ):
             return action_result.get_status()
-        if phantom.is_fail(self._validate_path_segment(action_result, SERVICENOW_JSON_TICKET_ID, sys_id)):
+        if phantom.is_fail(
+            self._validate_path_segment(action_result, SERVICENOW_JSON_TICKET_ID, sys_id)
+        ):
             return action_result.get_status()
 
         ret_val, auth, headers = self._get_authorization_credentials(action_result)
@@ -1385,7 +1662,9 @@ class ServicenowConnector(BaseConnector):
             return action_result.set_status(phantom.APP_ERROR, SERVICENOW_AUTH_ERROR_MESSAGE)
 
         if not is_sys_id:
-            ret_val, sys_id = self._resolve_ticket_sys_id(action_result, table_name, sys_id, auth, headers)
+            ret_val, sys_id = self._resolve_ticket_sys_id(
+                action_result, table_name, sys_id, auth, headers
+            )
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
 
@@ -1398,17 +1677,27 @@ class ServicenowConnector(BaseConnector):
         request_params["sysparm_display_value"] = True
 
         ret_val, response = self._make_rest_call_helper(
-            action_result, endpoint, auth=auth, data=data, headers=headers, params=request_params, method="put"
+            action_result,
+            endpoint,
+            auth=auth,
+            data=data,
+            headers=headers,
+            params=request_params,
+            method="put",
         )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
         if not response.get("result"):
-            return action_result.set_status(phantom.APP_ERROR, "No ticket updated; work note was not added")
+            return action_result.set_status(
+                phantom.APP_ERROR, "No ticket updated; work note was not added"
+            )
 
         if response.get("result", {}).get("work_notes"):
-            response["result"]["work_notes"] = response["result"]["work_notes"].replace("\n\n", "\n, ").strip(", ")
+            response["result"]["work_notes"] = (
+                response["result"]["work_notes"].replace("\n\n", "\n, ").strip(", ")
+            )
 
         action_result.add_data(response.get("result", {}))
 
@@ -1424,7 +1713,9 @@ class ServicenowConnector(BaseConnector):
 
         variables_param = param.get("variables")
 
-        ret_val, quantity = self._validate_integers(action_result, param.get("quantity", 1), "quantity")
+        ret_val, quantity = self._validate_integers(
+            action_result, param.get("quantity", 1), "quantity"
+        )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
@@ -1448,11 +1739,18 @@ class ServicenowConnector(BaseConnector):
                 )
 
             if not isinstance(variables_param, dict):
-                return RetVal(action_result.set_status(phantom.APP_ERROR, SERVICENOW_ERROR_VARIABLES_JSON_PARSE), None)
+                return RetVal(
+                    action_result.set_status(
+                        phantom.APP_ERROR, SERVICENOW_ERROR_VARIABLES_JSON_PARSE
+                    ),
+                    None,
+                )
 
         endpoint = SERVICENOW_CATALOG_ITEMS_ENDPOINT.format(sys_id)
 
-        ret_val, response = self._make_rest_call_helper(action_result, endpoint, auth=auth, headers=headers)
+        ret_val, response = self._make_rest_call_helper(
+            action_result, endpoint, auth=auth, headers=headers
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -1487,7 +1785,9 @@ class ServicenowConnector(BaseConnector):
         if variables_param:
             data["variables"] = variables_param
 
-        ret_val, response = self._make_rest_call_helper(action_result, endpoint, auth=auth, data=data, headers=headers, method="post")
+        ret_val, response = self._make_rest_call_helper(
+            action_result, endpoint, auth=auth, data=data, headers=headers, method="post"
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -1498,7 +1798,9 @@ class ServicenowConnector(BaseConnector):
         self._api_uri = SERVICENOW_API_ENDPOINT
         endpoint = SERVICENOW_TICKET_ENDPOINT.format(table, request_sys_id)
 
-        ret_val, response = self._make_rest_call_helper(action_result, endpoint, auth=auth, headers=headers)
+        ret_val, response = self._make_rest_call_helper(
+            action_result, endpoint, auth=auth, headers=headers
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -1518,9 +1820,13 @@ class ServicenowConnector(BaseConnector):
         except Exception:
             return action_result.set_status(phantom.APP_ERROR, SERVICENOW_INVALID_PARAMETER_MESSAGE)
 
-        if phantom.is_fail(self._validate_path_segment(action_result, SERVICENOW_JSON_TABLE, table_name)):
+        if phantom.is_fail(
+            self._validate_path_segment(action_result, SERVICENOW_JSON_TABLE, table_name)
+        ):
             return action_result.get_status()
-        if phantom.is_fail(self._validate_path_segment(action_result, SERVICENOW_JSON_TICKET_ID, sys_id)):
+        if phantom.is_fail(
+            self._validate_path_segment(action_result, SERVICENOW_JSON_TICKET_ID, sys_id)
+        ):
             return action_result.get_status()
 
         ret_val, auth, headers = self._get_authorization_credentials(action_result)
@@ -1528,7 +1834,9 @@ class ServicenowConnector(BaseConnector):
             return action_result.set_status(phantom.APP_ERROR, SERVICENOW_AUTH_ERROR_MESSAGE)
 
         if not is_sys_id:
-            ret_val, sys_id = self._resolve_ticket_sys_id(action_result, table_name, sys_id, auth, headers)
+            ret_val, sys_id = self._resolve_ticket_sys_id(
+                action_result, table_name, sys_id, auth, headers
+            )
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
 
@@ -1540,16 +1848,26 @@ class ServicenowConnector(BaseConnector):
         request_params["sysparm_display_value"] = True
 
         ret_val, response = self._make_rest_call_helper(
-            action_result, endpoint, auth=auth, data=data, headers=headers, params=request_params, method="put"
+            action_result,
+            endpoint,
+            auth=auth,
+            data=data,
+            headers=headers,
+            params=request_params,
+            method="put",
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
         if not response.get("result"):
-            return action_result.set_status(phantom.APP_ERROR, "No ticket updated; comment was not added")
+            return action_result.set_status(
+                phantom.APP_ERROR, "No ticket updated; comment was not added"
+            )
 
         if response.get("result", {}).get("comments"):
-            response["result"]["comments"] = response["result"]["comments"].replace("\n\n", "\n, ").strip(", ")
+            response["result"]["comments"] = (
+                response["result"]["comments"].replace("\n\n", "\n, ").strip(", ")
+            )
         message = "Added the comment successfully"
         action_result.add_data(response.get("result", {}))
 
@@ -1560,13 +1878,17 @@ class ServicenowConnector(BaseConnector):
         action_result = self.add_action_result(ActionResult(dict(param)))
 
         table_name = param.get(SERVICENOW_JSON_TABLE, SERVICENOW_DEFAULT_TABLE)
-        if phantom.is_fail(self._validate_path_segment(action_result, SERVICENOW_JSON_TABLE, table_name)):
+        if phantom.is_fail(
+            self._validate_path_segment(action_result, SERVICENOW_JSON_TABLE, table_name)
+        ):
             return action_result.get_status()
         endpoint = SERVICENOW_TABLE_ENDPOINT.format(table_name)
         request_params = {"sysparm_query": param.get(SERVICENOW_JSON_FILTER, "")}
 
         ret_val, limit = self._validate_integers(
-            action_result, param.get(SERVICENOW_JSON_MAX_RESULTS, SERVICENOW_DEFAULT_MAX_LIMIT), SERVICENOW_JSON_MAX_RESULTS
+            action_result,
+            param.get(SERVICENOW_JSON_MAX_RESULTS, SERVICENOW_DEFAULT_MAX_LIMIT),
+            SERVICENOW_JSON_MAX_RESULTS,
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -1599,13 +1921,18 @@ class ServicenowConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return action_result.set_status(phantom.APP_ERROR, SERVICENOW_AUTH_ERROR_MESSAGE)
 
-        ret_val, response = self._make_rest_call_helper(action_result, endpoint, auth=auth, headers=headers, params=request_params)
+        ret_val, response = self._make_rest_call_helper(
+            action_result, endpoint, auth=auth, headers=headers, params=request_params
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
         if not response.get("result"):
-            return action_result.set_status(phantom.APP_ERROR, f"No data found for the requested item having System ID: {sys_id}")
+            return action_result.set_status(
+                phantom.APP_ERROR,
+                f"No data found for the requested item having System ID: {sys_id}",
+            )
 
         variables = dict()
         for item in response["result"]:
@@ -1619,12 +1946,16 @@ class ServicenowConnector(BaseConnector):
 
             item_option_value = item["sc_item_option"]["value"]
 
-            endpoint = SERVICENOW_TICKET_ENDPOINT.format(SERVICENOW_ITEM_OPT_TABLE, item_option_value)
+            endpoint = SERVICENOW_TICKET_ENDPOINT.format(
+                SERVICENOW_ITEM_OPT_TABLE, item_option_value
+            )
             ret_val, auth, headers = self._get_authorization_credentials(action_result)
             if phantom.is_fail(ret_val):
                 return action_result.set_status(phantom.APP_ERROR, SERVICENOW_AUTH_ERROR_MESSAGE)
 
-            ret_val, response = self._make_rest_call_helper(action_result, endpoint, auth=auth, headers=headers)
+            ret_val, response = self._make_rest_call_helper(
+                action_result, endpoint, auth=auth, headers=headers
+            )
 
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
@@ -1632,7 +1963,10 @@ class ServicenowConnector(BaseConnector):
             # If no result found or no key for value found, throw error
             if not response.get("result") or response["result"].get("value") is None:
                 return action_result.set_status(
-                    phantom.APP_ERROR, SERVICENOW_ERROR_FETCH_VALUE.format(item_opt_value=item_option_value, sys_id=sys_id)
+                    phantom.APP_ERROR,
+                    SERVICENOW_ERROR_FETCH_VALUE.format(
+                        item_opt_value=item_option_value, sys_id=sys_id
+                    ),
                 )
 
             response_value = response["result"]["value"]
@@ -1643,10 +1977,16 @@ class ServicenowConnector(BaseConnector):
             if (
                 not response.get("result")
                 or response["result"].get(new_option) is None
-                or (isinstance(response["result"][new_option], dict) and not response["result"][new_option].get("value"))
+                or (
+                    isinstance(response["result"][new_option], dict)
+                    and not response["result"][new_option].get("value")
+                )
             ):
                 return action_result.set_status(
-                    phantom.APP_ERROR, SERVICENOW_ERROR_FETCH_QUESTION_ID.format(item_opt_value=item_option_value, sys_id=sys_id)
+                    phantom.APP_ERROR,
+                    SERVICENOW_ERROR_FETCH_QUESTION_ID.format(
+                        item_opt_value=item_option_value, sys_id=sys_id
+                    ),
                 )
 
             # The dictionary for item_option_new can be empty if no question is available
@@ -1662,7 +2002,9 @@ class ServicenowConnector(BaseConnector):
             if phantom.is_fail(ret_val):
                 return action_result.set_status(phantom.APP_ERROR, SERVICENOW_AUTH_ERROR_MESSAGE)
 
-            ret_val, response = self._make_rest_call_helper(action_result, endpoint, auth=auth, headers=headers)
+            ret_val, response = self._make_rest_call_helper(
+                action_result, endpoint, auth=auth, headers=headers
+            )
 
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
@@ -1671,7 +2013,9 @@ class ServicenowConnector(BaseConnector):
             if not response.get("result") or response["result"].get("question_text") is None:
                 return action_result.set_status(
                     phantom.APP_ERROR,
-                    SERVICENOW_ERROR_FETCH_QUESTION.format(question_id=question_id, item_opt_value=item_option_value, sys_id=sys_id),
+                    SERVICENOW_ERROR_FETCH_QUESTION.format(
+                        question_id=question_id, item_opt_value=item_option_value, sys_id=sys_id
+                    ),
                 )
 
             response_question = response["result"]["question_text"]
@@ -1695,11 +2039,15 @@ class ServicenowConnector(BaseConnector):
 
         lookup_table = param[SERVICENOW_JSON_QUERY_TABLE]
         query = param[SERVICENOW_JSON_QUERY]
-        if phantom.is_fail(self._validate_path_segment(action_result, SERVICENOW_JSON_QUERY_TABLE, lookup_table)):
+        if phantom.is_fail(
+            self._validate_path_segment(action_result, SERVICENOW_JSON_QUERY_TABLE, lookup_table)
+        ):
             return action_result.get_status()
         endpoint = f"{SERVICENOW_BASE_QUERY_URI}{lookup_table}?{query}"
         ret_val, limit = self._validate_integers(
-            action_result, param.get(SERVICENOW_JSON_MAX_RESULTS, SERVICENOW_DEFAULT_MAX_LIMIT), SERVICENOW_JSON_MAX_RESULTS
+            action_result,
+            param.get(SERVICENOW_JSON_MAX_RESULTS, SERVICENOW_DEFAULT_MAX_LIMIT),
+            SERVICENOW_JSON_MAX_RESULTS,
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -1736,10 +2084,14 @@ class ServicenowConnector(BaseConnector):
 
             username = param.get(SERVICENOW_JSON_USERNAME)
             if username:
-                param[SERVICENOW_JSON_QUERY] = SERVICENOW_JSON_SYSPARM_USER_NAME_QUERY.format(username)
+                param[SERVICENOW_JSON_QUERY] = SERVICENOW_JSON_SYSPARM_USER_NAME_QUERY.format(
+                    username
+                )
 
         param[SERVICENOW_JSON_QUERY_TABLE] = SERVICENOW_JSON_SYS_USER_TABLE
-        result = self._run_query(param, action_result_param, SERVICENOW_JSON_TOTAL_USERS, [SERVICENOW_JSON_USER_PASSWORD])
+        result = self._run_query(
+            param, action_result_param, SERVICENOW_JSON_TOTAL_USERS, [SERVICENOW_JSON_USER_PASSWORD]
+        )
 
         return result
 
@@ -1759,7 +2111,11 @@ class ServicenowConnector(BaseConnector):
 
         while True:
             ret_val, response = self._make_rest_call_helper(
-                action_result, SERVICENOW_SEARCH_SOURCE_ENDPOINT, auth=auth, headers=headers, params=params
+                action_result,
+                SERVICENOW_SEARCH_SOURCE_ENDPOINT,
+                auth=auth,
+                headers=headers,
+                params=params,
             )
             if phantom.is_fail(ret_val):
                 self.debug_print(action_result.get_message())
@@ -1770,7 +2126,9 @@ class ServicenowConnector(BaseConnector):
             for i in range(search_results_len):
                 response.get("result").get("search_results", [])[i].pop("limit")
                 response.get("result").get("search_results", [])[i].pop("page")
-                result_length += len(response.get("result").get("search_results", [])[i].get("records", []))
+                result_length += len(
+                    response.get("result").get("search_results", [])[i].get("records", [])
+                )
 
             # Initially fetch response['result'] and extend records into it in subsequent calls
             # Add total pages to iterate in the first call to handle empty records due to ACLs
@@ -1807,7 +2165,9 @@ class ServicenowConnector(BaseConnector):
         search_sources = [x.strip() for x in set(sysparm_search_sources.split(",")) if x.strip()]
 
         if not search_sources:
-            return action_result.set_status(phantom.APP_ERROR, "Please provide valid inputs for sysparm_search_sources"), None
+            return action_result.set_status(
+                phantom.APP_ERROR, "Please provide valid inputs for sysparm_search_sources"
+            ), None
 
         sysparm_search_sources = ",".join(search_sources)
         ret_val = self._search_sources_details(action_result, sysparm_term, sysparm_search_sources)
@@ -1827,7 +2187,9 @@ class ServicenowConnector(BaseConnector):
         checkpoint_time = checkpoint_time.replace(tzinfo=checkpoint_timezone)
         current_time = datetime.now(checkpoint_timezone)
         if checkpoint_time > current_time:
-            self.debug_print(f"ServiceNow checkpoint {checkpoint} is in the future; clamping it to the current time")
+            self.debug_print(
+                f"ServiceNow checkpoint {checkpoint} is in the future; clamping it to the current time"
+            )
             return current_time.strftime(SERVICENOW_DATETIME_FORMAT)
         return checkpoint
 
@@ -1836,9 +2198,7 @@ class ServicenowConnector(BaseConnector):
         HASH_REGEX = "\\b[0-9a-fA-F]{32}\\b|\\b[0-9a-fA-F]{40}\\b|\\b[0-9a-fA-F]{64}\\b"
         IP_REGEX = "(?<![0-9A-Za-z_.-])\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}(?![0-9A-Za-z_.-])"
         IPV6_REGEX = "(?<![0-9A-Za-z:])((([0-9A-Fa-f]{1,4}:){7}([0-9A-Fa-f]{1,4}|:))|"
-        IPV6_REGEX += (
-            "(([0-9A-Fa-f]{1,4}:){6}(:[0-9A-Fa-f]{1,4}|((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3})|:))"
-        )
+        IPV6_REGEX += "(([0-9A-Fa-f]{1,4}:){6}(:[0-9A-Fa-f]{1,4}|((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3})|:))"
         IPV6_REGEX += (
             "|(([0-9A-Fa-f]{1,4}:){5}(((:[0-9A-Fa-f]{1,4}){1,2})|:"
             "((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3})|:))|"
@@ -1887,7 +2247,9 @@ class ServicenowConnector(BaseConnector):
         last_time = self._state.get("last_time")
 
         if last_time and isinstance(last_time, float):
-            last_time = datetime.fromtimestamp(last_time, timezone.utc).strftime(SERVICENOW_DATETIME_FORMAT)
+            last_time = datetime.fromtimestamp(last_time, timezone.utc).strftime(
+                SERVICENOW_DATETIME_FORMAT
+            )
 
         if last_time:
             sanitized_last_time = self._sanitize_checkpoint_time(last_time, config.get("timezone"))
@@ -1934,7 +2296,9 @@ class ServicenowConnector(BaseConnector):
 
                 max_tickets = self._first_run_container
 
-                self.debug_print(f"Setting the 'max_tickets' to the value of 'first_run_container'. max_tickets: {max_tickets}")
+                self.debug_print(
+                    f"Setting the 'max_tickets' to the value of 'first_run_container'. max_tickets: {max_tickets}"
+                )
 
         self.debug_print(f"Polling with this query: {query}")
 
@@ -1952,7 +2316,9 @@ class ServicenowConnector(BaseConnector):
             return phantom.APP_ERROR
 
         if not issues:
-            return action_result.set_status(phantom.APP_SUCCESS, "No issues found. Nothing to ingest.")
+            return action_result.set_status(
+                phantom.APP_SUCCESS, "No issues found. Nothing to ingest."
+            )
 
         # TODO: handle cases where we go over the ingestions limit
 
@@ -1981,14 +2347,21 @@ class ServicenowConnector(BaseConnector):
             existing_sd = None
             existing_desc = None
 
-            container_id, existing_label, _existing_sd, _existing_desc = self._check_for_existing_container(sdi, label)
+            container_id, existing_label, _existing_sd, _existing_desc = (
+                self._check_for_existing_container(sdi, label)
+            )
             if not sd:
                 sd = "Phantom added container name (short description of the ticket/record found empty)"
 
             if not container_id or existing_label != label:
                 desc = issue.get("description", "")
                 container = dict(
-                    data=issue, description=desc, label=label, severity=severity, name=f"{sd}", source_data_identifier=issue["sys_id"]
+                    data=issue,
+                    description=desc,
+                    label=label,
+                    severity=severity,
+                    name=f"{sd}",
+                    source_data_identifier=issue["sys_id"],
                 )
                 ret_val, _, container_id = self.save_container(container)
 
@@ -2004,7 +2377,10 @@ class ServicenowConnector(BaseConnector):
                 cef=issue,
                 label="issue",
                 severity=severity,
-                name=issue.get("number", "Phantom added artifact name (number of the ticket/record found empty)"),
+                name=issue.get(
+                    "number",
+                    "Phantom added artifact name (number of the ticket/record found empty)",
+                ),
                 source_data_identifier=issue["sys_id"],
             )
             artifacts.append(artifact_dict)
@@ -2016,13 +2392,21 @@ class ServicenowConnector(BaseConnector):
                     for match in ip_regexc.finditer(ticket_text):
                         ip_address = self._valid_ip_address(match.group(), 4)
                         if ip_address:
-                            art = {"container_id": container_id, "label": "IP Address", "cef": {"ip_address": ip_address}}
+                            art = {
+                                "container_id": container_id,
+                                "label": "IP Address",
+                                "cef": {"ip_address": ip_address},
+                            }
                             artifacts.append(art)
 
                     for match in ipv6_regexc.finditer(ticket_text):
                         ipv6_address = self._valid_ip_address(match.group(), 6)
                         if ipv6_address:
-                            art = {"container_id": container_id, "label": "IPV6 Address", "cef": {"ipv6_address": ipv6_address}}
+                            art = {
+                                "container_id": container_id,
+                                "label": "IPV6 Address",
+                                "cef": {"ipv6_address": ipv6_address},
+                            }
                             artifacts.append(art)
 
             if extract_hashes:
@@ -2050,15 +2434,23 @@ class ServicenowConnector(BaseConnector):
         if not self.is_poll_now():
             if failed == 0:
                 if last_persisted_updated_on is None:
-                    return action_result.set_status(phantom.APP_ERROR, "No updated time in last ingested incident.")
+                    return action_result.set_status(
+                        phantom.APP_ERROR, "No updated time in last ingested incident."
+                    )
 
                 updated_time = self._sanitize_checkpoint_time(last_persisted_updated_on)
                 if updated_time is None:
-                    return action_result.set_status(phantom.APP_ERROR, "Invalid updated time in last ingested incident.")
+                    return action_result.set_status(
+                        phantom.APP_ERROR, "Invalid updated time in last ingested incident."
+                    )
 
                 if config.get("timezone"):
-                    dt = datetime.strptime(updated_time, SERVICENOW_DATETIME_FORMAT).replace(tzinfo=timezone.utc)
-                    updated_time = dt.astimezone(ZoneInfo(config["timezone"])).strftime(SERVICENOW_DATETIME_FORMAT)
+                    dt = datetime.strptime(updated_time, SERVICENOW_DATETIME_FORMAT).replace(
+                        tzinfo=timezone.utc
+                    )
+                    updated_time = dt.astimezone(ZoneInfo(config["timezone"])).strftime(
+                        SERVICENOW_DATETIME_FORMAT
+                    )
 
                 self._state["last_time"] = updated_time
 
@@ -2072,23 +2464,34 @@ class ServicenowConnector(BaseConnector):
 
     def _find_default_severity(self, action_result):
         try:
-            r = requests.get(f"{self._get_phantom_base_url()}rest/severity", verify=False)  # nosemgrep
+            # nosemgrep: python.requests.best-practice.use-timeout.use-timeout,python.requests.security.disabled-cert-validation.disabled-cert-validation
+            r = requests.get(f"{self._get_phantom_base_url()}rest/severity", verify=False)
             resp_json = r.json()
         except Exception as e:
             self._dump_error_log(e, "Error occurred while finding default severity")
-            return RetVal(action_result.set_status(phantom.APP_ERROR, SERVICENOW_SEVERITY_MESSAGE.format(e)), None)
+            return RetVal(
+                action_result.set_status(phantom.APP_ERROR, SERVICENOW_SEVERITY_MESSAGE.format(e)),
+                None,
+            )
 
         if r.status_code == 401:
             return RetVal(
                 action_result.set_status(
-                    phantom.APP_ERROR, SERVICENOW_SEVERITY_MESSAGE.format(resp_json.get("message", "Authentication Error"))
+                    phantom.APP_ERROR,
+                    SERVICENOW_SEVERITY_MESSAGE.format(
+                        resp_json.get("message", "Authentication Error")
+                    ),
                 ),
                 None,
             )
 
         if r.status_code != 200:
             return RetVal(
-                action_result.set_status(phantom.APP_ERROR, SERVICENOW_SEVERITY_MESSAGE.format(resp_json.get("message", "Unknown Error"))), None
+                action_result.set_status(
+                    phantom.APP_ERROR,
+                    SERVICENOW_SEVERITY_MESSAGE.format(resp_json.get("message", "Unknown Error")),
+                ),
+                None,
             )
 
         severity = None
@@ -2102,23 +2505,34 @@ class ServicenowConnector(BaseConnector):
 
     def _validate_custom_severity(self, action_result, severity):
         try:
-            r = requests.get(f"{self._get_phantom_base_url()}rest/severity", verify=False)  # nosemgrep
+            # nosemgrep: python.requests.best-practice.use-timeout.use-timeout,python.requests.security.disabled-cert-validation.disabled-cert-validation
+            r = requests.get(f"{self._get_phantom_base_url()}rest/severity", verify=False)
             resp_json = r.json()
         except Exception as e:
             self._dump_error_log(e, "Error occurred while finding custom severity")
-            return RetVal(action_result.set_status(phantom.APP_ERROR, SERVICENOW_SEVERITY_MESSAGE.format(e)), None)
+            return RetVal(
+                action_result.set_status(phantom.APP_ERROR, SERVICENOW_SEVERITY_MESSAGE.format(e)),
+                None,
+            )
 
         if r.status_code == 401:
             return RetVal(
                 action_result.set_status(
-                    phantom.APP_ERROR, SERVICENOW_SEVERITY_MESSAGE.format(resp_json.get("message", "Authentication Error"))
+                    phantom.APP_ERROR,
+                    SERVICENOW_SEVERITY_MESSAGE.format(
+                        resp_json.get("message", "Authentication Error")
+                    ),
                 ),
                 None,
             )
 
         if r.status_code != 200:
             return RetVal(
-                action_result.set_status(phantom.APP_ERROR, SERVICENOW_SEVERITY_MESSAGE.format(resp_json.get("message", "Unknown Error"))), None
+                action_result.set_status(
+                    phantom.APP_ERROR,
+                    SERVICENOW_SEVERITY_MESSAGE.format(resp_json.get("message", "Unknown Error")),
+                ),
+                None,
             )
 
         severities = [s["name"] for s in resp_json["data"]]
@@ -2200,7 +2614,9 @@ if __name__ == "__main__":
     argparser.add_argument("input_test_json", help="Input Test JSON file")
     argparser.add_argument("-u", "--username", help="username", required=False)
     argparser.add_argument("-p", "--password", help="password", required=False)
-    argparser.add_argument("-v", "--verify", action="store_true", help="verify", required=False, default=False)
+    argparser.add_argument(
+        "-v", "--verify", action="store_true", help="verify", required=False, default=False
+    )
 
     args = argparser.parse_args()
     session_id = None
@@ -2219,7 +2635,8 @@ if __name__ == "__main__":
         try:
             print("Accessing the Login page")
             login_url = "{}{}".format(BaseConnector._get_phantom_base_url(), "login")
-            r = requests.get(login_url, verify=verify)  # nosemgrep: python.requests.best-practice.use-timeout.use-timeout
+            # nosemgrep: python.requests.best-practice.use-timeout.use-timeout
+            r = requests.get(login_url, verify=verify)
             csrftoken = r.cookies["csrftoken"]
 
             data = dict()

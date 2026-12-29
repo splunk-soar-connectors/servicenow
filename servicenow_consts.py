@@ -55,39 +55,39 @@ SERVICENOW_JSON_TOTAL_RECORDS = "total_records"
 SERVICENOW_ERROR_CONNECTIVITY_TEST = "Test Connectivity Failed"
 SERVICENOW_SUCCESS_CONNECTIVITY_TEST = "Test Connectivity Passed"
 SERVICENOW_ERROR_SERVER_CONNECTION = "Connection failed. {error_message}"
-SERVICENOW_VALIDATE_INTEGER_MESSAGE = "Please provide a valid integer value in the {param} parameter"
-SERVICENOW_ERROR_FETCH_VALUE = (
-    "Error occurred while fetching variable value for the item_option_value: {item_opt_value} of the System ID: {sys_id}"
+SERVICENOW_VALIDATE_INTEGER_MESSAGE = (
+    "Please provide a valid integer value in the {param} parameter"
 )
-SERVICENOW_ERROR_FETCH_QUESTION_ID = (
-    "Error occurred while fetching question ID for the item_option_value: {item_opt_value} of the System ID: {sys_id}"
-)
+SERVICENOW_ERROR_FETCH_VALUE = "Error occurred while fetching variable value for the item_option_value: {item_opt_value} of the System ID: {sys_id}"
+SERVICENOW_ERROR_FETCH_QUESTION_ID = "Error occurred while fetching question ID for the item_option_value: {item_opt_value} of the System ID: {sys_id}"
 SERVICENOW_ERROR_FETCH_QUESTION = (
     "Error occurred while fetching question for"
     " the question ID: {question_id} and the item_option_value: {item_opt_value} of the System ID: {sys_id}"
 )
-SERVICENOW_ERROR_FROM_SERVER = "API failed, Status code: {status}, Message: {message}, Detail: {detail}."
+SERVICENOW_ERROR_FROM_SERVER = (
+    "API failed, Status code: {status}, Message: {message}, Detail: {detail}."
+)
 SERVICENOW_MESSAGE_GET_INCIDENT_TEST = "Querying a single Incident to check credentials"
 SERVICENOW_ERROR_FIELDS_JSON_PARSE = "Unable to parse the fields parameter into a dictionary"
 SERVICENOW_ERROR_VARIABLES_JSON_PARSE = "Unable to parse the variables parameter into a dictionary"
 SERVICENOW_ERROR_API_UNSUPPORTED_METHOD = "Unsupported method"
-SERVICENOW_ERROR_BASIC_AUTH_NOT_GIVEN_FIRST_TIME = (
-    "Provide username and password to generateOAuth token for running Test Connectivity for the first time"
-)
-SERVICENOW_ERROR_ONE_PARAM_REQ = (
-    "Please specify at least one of the parameters short_description, description, or fields to create the ticket with"
-)
+SERVICENOW_ERROR_BASIC_AUTH_NOT_GIVEN_FIRST_TIME = "Provide username and password to generateOAuth token for running Test Connectivity for the first time"
+SERVICENOW_ERROR_ONE_PARAM_REQ = "Please specify at least one of the parameters short_description, description, or fields to create the ticket with"
 SERVICENOW_ERROR_FAILURES = "Some tickets had issues during ingestion, see logs for details"
 SERVICENOW_ERROR_CODE_MESSAGE = "Error code unavailable"
-SERVICENOW_ERROR_MESSAGE = "Unknown error occurred. Please check the asset configuration and|or action parameters"
+SERVICENOW_ERROR_MESSAGE = (
+    "Unknown error occurred. Please check the asset configuration and|or action parameters"
+)
 PARSE_ERROR_MESSAGE = "Unable to parse the error message. Please check the asset configuration and|or action parameters"
 SERVICENOW_STATE_FILE_CORRUPT_ERROR = (
     "Error occurred while loading the state file due to its unexpected format. "
     "Resetting the state file with the default format. Please try again."
 )
 SERVICENOW_AUTH_ERROR_MESSAGE = "Unable to get authorization credentials"
-SERVICENOW_TICKET_ID_MESSAGE = "Please provide a valid Ticket Number in the 'id' parameter or check the 'is_sys_id' \
+SERVICENOW_TICKET_ID_MESSAGE = (
+    "Please provide a valid Ticket Number in the 'id' parameter or check the 'is_sys_id' \
                                 parameter and provide a valid 'sys_id' in the 'id' parameter"
+)
 SERVICENOW_INVALID_PARAMETER_MESSAGE = "Please provide valid input parameters"
 SERVICENOW_SEVERITY_MESSAGE = "Could not get severities from platform: {}"
 
