@@ -17,7 +17,6 @@
 # Phantom imports
 import phantom.app as phantom
 
-
 try:
     import phantom.rules as phrules
 except:
@@ -41,7 +40,6 @@ from phantom.action_result import ActionResult
 from phantom.base_connector import BaseConnector
 
 from servicenow_consts import *
-
 
 DT_STR_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 
