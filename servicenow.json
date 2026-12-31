@@ -9,7 +9,7 @@
     "license": "Copyright (c) 2016-2026 Splunk Inc.",
     "type": "ticketing",
     "main_module": "servicenow_connector.py",
-    "app_version": "2.7.0",
+    "app_version": "2.7.1",
     "fips_compliant": true,
     "min_phantom_version": "7.0.0",
     "python_version": "3.13",
@@ -19,7 +19,7 @@
     "product_name": "ServiceNow",
     "product_version_regex": ".*",
     "package_name": "phantom_servicenow",
-    "utctime_updated": "2026-10-28T05:39:53.737910Z",
+    "utctime_updated": "2026-12-31T04:27:07.136919Z",
     "configuration": {
         "username": {
             "order": 2,
