@@ -4,7 +4,7 @@ Publisher: Splunk <br>
 Connector Version: 2.7.0 <br>
 Product Vendor: ServiceNow <br>
 Product Name: ServiceNow <br>
-Minimum Product Version: 6.3.0
+Minimum Product Version: 7.0.0
 
 This app integrates with ServiceNow to perform investigative and generic actions
 
