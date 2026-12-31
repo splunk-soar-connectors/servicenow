@@ -498,9 +498,10 @@ class ServicenowConnector(BaseConnector):
         if 200 <= r.status_code < 205:
             return RetVal(phantom.APP_SUCCESS, resp_json)
 
-        if r.status_code == 401 and self._try_oauth:
-            if isinstance(resp_json, dict) and resp_json.get("error") == "invalid_token":
-                raise UnauthorizedOAuthTokenException
+        if (r.status_code == 401 and self._try_oauth) and (
+            isinstance(resp_json, dict) and resp_json.get("error") == "invalid_token"
+        ):
+            raise UnauthorizedOAuthTokenException
 
         if r.status_code != requests.codes.ok:  # pylint: disable=E1101
             error_details = self._get_error_details(resp_json)
@@ -1423,9 +1424,8 @@ class ServicenowConnector(BaseConnector):
             if limit and len(items_list) >= limit:
                 return items_list[:limit]
 
-            if total_item_count <= limit:
-                if total_item_count <= consts.SERVICENOW_DEFAULT_LIMIT:
-                    return items_list
+            if total_item_count <= limit and total_item_count <= consts.SERVICENOW_DEFAULT_LIMIT:
+                return items_list
 
             # exit if the total number of records are less than limit or else it has fetched all the pages
             if (payload["sysparm_offset"] + payload["sysparm_limit"]) >= total_item_count:
