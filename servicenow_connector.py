@@ -1,4 +1,4 @@
-# File: servicenow_connector.py
+# This source file is servicenow_connector.py.
 #
 # Copyright (c) 2016-2026 Splunk Inc.
 #
@@ -246,7 +246,6 @@ class ServicenowConnector(BaseConnector):
 
         self._host = self._base_url[self._base_url.find("//") + 2 :]
         self._headers = {"Accept": "application/json"}
-        # self._headers.update({'X-no-response-body': 'true'})
         self._api_uri = "/api/now"
         if self.get_action_identifier() in sn_sc_actions:
             self._api_uri = "/api/sn_sc"
@@ -2700,7 +2699,7 @@ if __name__ == "__main__":
         try:
             print("Accessing the Login page")
             login_url = "{}{}".format(BaseConnector._get_phantom_base_url(), "login")
-            # nosemgrep: python.requests.best-practice.use-timeout.use-timeout
+            # nosemgrep: python.requests.best-practice.use-timeout.use-timeout  # noqa: ERA001
             r = requests.get(login_url, verify=verify)
             csrftoken = r.cookies["csrftoken"]
 

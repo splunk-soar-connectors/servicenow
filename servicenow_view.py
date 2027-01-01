@@ -1,4 +1,4 @@
-# File: servicenow_view.py
+# This source file is servicenow_view.py.
 #
 # Copyright (c) 2016-2026 Splunk Inc.
 #
