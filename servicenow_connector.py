@@ -19,7 +19,7 @@ import phantom.app as phantom
 
 try:
     import phantom.rules as phrules
-except:
+except BaseException:
     pass
 import ast
 import ipaddress
